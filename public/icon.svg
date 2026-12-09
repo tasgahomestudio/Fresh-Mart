@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#1B4D3E" />
+  <circle cx="256" cy="256" r="184" fill="#235E4C" opacity="0.45" />
+  <!-- Fresh Leaf Accent -->
+  <path
+    d="M256 118C294 118 332 142 332 182C294 182 256 158 256 118Z"
+    fill="#F59E0B"
+  />
+  <path
+    d="M256 118C218 118 180 142 180 182C218 182 256 158 256 118Z"
+    fill="#86EFAC"
+  />
+  <!-- Market Basket Handle -->
+  <path
+    d="M174 226C174 178 210 144 256 144C302 144 338 178 338 226"
+    stroke="#FAFAF8"
+    stroke-width="24"
+    stroke-linecap="round"
+  />
+  <!-- Market Basket Body -->
+  <rect x="128" y="216" width="256" height="40" rx="20" fill="#FAFAF8" />
+  <path
+    d="M148 256H364L342 362C338 380 322 392 304 392H208C190 392 174 380 170 362L148 256Z"
+    fill="#FAFAF8"
+  />
+  <!-- Woven Basket Slats -->
+  <rect x="202" y="286" width="18" height="72" rx="9" fill="#1B4D3E" />
+  <rect x="247" y="286" width="18" height="72" rx="9" fill="#1B4D3E" />
+  <rect x="292" y="286" width="18" height="72" rx="9" fill="#1B4D3E" />
+</svg>

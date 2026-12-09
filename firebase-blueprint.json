@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A fresh grocery product in the storefront catalog.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["vegetables", "fruits", "meat"] },
+        "nameFr": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nameAr": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "originFr": { "type": "string", "maxLength": 120 },
+        "originAr": { "type": "string", "maxLength": 120 },
+        "descriptionFr": { "type": "string", "maxLength": 400 },
+        "descriptionAr": { "type": "string", "maxLength": 400 },
+        "basePriceMad": { "type": "number" },
+        "unitSuffixFr": { "type": "string", "maxLength": 30 },
+        "unitSuffixAr": { "type": "string", "maxLength": 30 },
+        "variants": { "type": "array" },
+        "imageSrc": { "type": "string", "maxLength": 350000 },
+        "svgKind": { "type": "string", "maxLength": 30 },
+        "availabilityFr": { "type": "string", "maxLength": 60 },
+        "availabilityAr": { "type": "string", "maxLength": 60 },
+        "hidden": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "nameFr", "nameAr", "basePriceMad", "variants", "hidden", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Storefront branding, WhatsApp number, delivery fee configuration, cities, and city-assigned couriers.",
+      "type": "object",
+      "properties": {
+        "brandNameFr": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brandNameAr": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "merchantWhatsApp": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "deliveryFeeMad": { "type": "number" },
+        "freeDeliveryThresholdMad": { "type": "number" },
+        "cities": { "type": "array" },
+        "livreurs": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandNameFr", "brandNameAr", "merchantWhatsApp", "deliveryFeeMad", "freeDeliveryThresholdMad", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer grocery order containing delivery PII (admin-readable only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["confirmed", "preparing", "on_the_way", "delivered"] },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 5, "maxLength": 32 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "neighborhood": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "deliverySlot": { "type": "string", "enum": ["express", "evening", "tomorrow_morning"] },
+        "paymentMethod": { "type": "string", "enum": ["cod_cash", "cod_card"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "items": { "type": "array" },
+        "subtotalMad": { "type": "number" },
+        "deliveryFeeMad": { "type": "number" },
+        "totalMad": { "type": "number" },
+        "lang": { "type": "string", "enum": ["fr", "ar"] },
+        "courierName": { "type": "string", "maxLength": 80 },
+        "courierPhone": { "type": "string", "maxLength": 32 },
+        "estimatedMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "status",
+        "customerName",
+        "customerPhone",
+        "city",
+        "neighborhood",
+        "address",
+        "deliverySlot",
+        "paymentMethod",
+        "items",
+        "subtotalMad",
+        "deliveryFeeMad",
+        "totalMad",
+        "lang",
+        "estimatedMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "Public non-PII delivery status record keyed by exact order reference ID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["confirmed", "preparing", "on_the_way", "delivered"] },
+        "city": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "deliverySlot": { "type": "string", "enum": ["express", "evening", "tomorrow_morning"] },
+        "totalMad": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "courierName": { "type": "string", "maxLength": 80 },
+        "estimatedMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "status", "city", "deliverySlot", "totalMad", "itemCount", "estimatedMinutes", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized store administrator document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Storefront product catalog managed by admins and read by customers."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Singleton store settings document (/settings/store)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Full customer orders including PII, readable and updatable only by admins."
+    },
+    "/order_tracking/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "Non-PII delivery tracking status lookup by exact order reference."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Store administrator role registry."
+    }
+  }
+}

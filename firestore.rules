@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'tasgahomestudio@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // Pillar 2: Strict entity validation helpers
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'category', 'nameFr', 'nameAr', 'basePriceMad', 'variants', 'hidden', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'category', 'nameFr', 'nameAr', 'originFr', 'originAr',
+          'descriptionFr', 'descriptionAr', 'basePriceMad', 'unitSuffixFr', 'unitSuffixAr',
+          'variants', 'imageSrc', 'svgKind', 'availabilityFr', 'availabilityAr',
+          'hidden', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.category in ['vegetables', 'fruits', 'meat']
+        && data.nameFr is string && data.nameFr.size() >= 1 && data.nameFr.size() <= 120
+        && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 120
+        && (!('originFr' in data) || (data.originFr is string && data.originFr.size() <= 120))
+        && (!('originAr' in data) || (data.originAr is string && data.originAr.size() <= 120))
+        && (!('descriptionFr' in data) || (data.descriptionFr is string && data.descriptionFr.size() <= 400))
+        && (!('descriptionAr' in data) || (data.descriptionAr is string && data.descriptionAr.size() <= 400))
+        && data.basePriceMad is number && data.basePriceMad >= 0 && data.basePriceMad <= 100000
+        && (!('unitSuffixFr' in data) || (data.unitSuffixFr is string && data.unitSuffixFr.size() <= 30))
+        && (!('unitSuffixAr' in data) || (data.unitSuffixAr is string && data.unitSuffixAr.size() <= 30))
+        && data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 10
+        && data.variants[0] is map
+        && (!('imageSrc' in data) || (data.imageSrc is string && data.imageSrc.size() <= 350000))
+        && (!('svgKind' in data) || (data.svgKind is string && data.svgKind.size() <= 30))
+        && (!('availabilityFr' in data) || (data.availabilityFr is string && data.availabilityFr.size() <= 60))
+        && (!('availabilityAr' in data) || (data.availabilityAr is string && data.availabilityAr.size() <= 60))
+        && data.hidden is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'brandNameFr', 'brandNameAr', 'merchantWhatsApp',
+          'deliveryFeeMad', 'freeDeliveryThresholdMad', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandNameFr', 'brandNameAr', 'merchantWhatsApp',
+          'deliveryFeeMad', 'freeDeliveryThresholdMad', 'cities', 'livreurs', 'updatedAt'
+        ])
+        && data.brandNameFr is string && data.brandNameFr.size() >= 1 && data.brandNameFr.size() <= 80
+        && data.brandNameAr is string && data.brandNameAr.size() >= 1 && data.brandNameAr.size() <= 80
+        && data.merchantWhatsApp is string && data.merchantWhatsApp.size() >= 6 && data.merchantWhatsApp.size() <= 30
+        && data.deliveryFeeMad is number && data.deliveryFeeMad >= 0 && data.deliveryFeeMad <= 1000
+        && data.freeDeliveryThresholdMad is number && data.freeDeliveryThresholdMad >= 0 && data.freeDeliveryThresholdMad <= 100000
+        && (!('cities' in data) || (
+          data.cities is list && data.cities.size() <= 40 && (
+            data.cities.size() == 0 || (
+              data.cities[0] is map
+              && data.cities[0].keys().hasAll(['id', 'nameFr', 'nameAr'])
+              && data.cities[0].keys().hasOnly(['id', 'nameFr', 'nameAr'])
+              && data.cities[0].id is string && data.cities[0].id.size() >= 1 && data.cities[0].id.size() <= 60
+              && data.cities[0].nameFr is string && data.cities[0].nameFr.size() >= 1 && data.cities[0].nameFr.size() <= 60
+              && data.cities[0].nameAr is string && data.cities[0].nameAr.size() >= 1 && data.cities[0].nameAr.size() <= 60
+            )
+          )
+        ))
+        && (!('livreurs' in data) || (
+          data.livreurs is list && data.livreurs.size() <= 60 && (
+            data.livreurs.size() == 0 || (
+              data.livreurs[0] is map
+              && data.livreurs[0].keys().hasAll(['id', 'name', 'whatsapp', 'cityId'])
+              && data.livreurs[0].keys().hasOnly(['id', 'name', 'whatsapp', 'cityId'])
+              && data.livreurs[0].id is string && data.livreurs[0].id.size() >= 1 && data.livreurs[0].id.size() <= 64
+              && data.livreurs[0].name is string && data.livreurs[0].name.size() >= 1 && data.livreurs[0].name.size() <= 80
+              && data.livreurs[0].whatsapp is string && data.livreurs[0].whatsapp.size() >= 6 && data.livreurs[0].whatsapp.size() <= 32
+              && data.livreurs[0].cityId is string && data.livreurs[0].cityId.size() >= 1 && data.livreurs[0].cityId.size() <= 60
+            )
+          )
+        ))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'status', 'customerName', 'customerPhone', 'city', 'neighborhood',
+          'address', 'deliverySlot', 'paymentMethod', 'items', 'subtotalMad',
+          'deliveryFeeMad', 'totalMad', 'lang', 'estimatedMinutes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'status', 'customerName', 'customerPhone', 'city', 'neighborhood',
+          'address', 'deliverySlot', 'paymentMethod', 'notes', 'items', 'subtotalMad',
+          'deliveryFeeMad', 'totalMad', 'lang', 'courierName', 'courierPhone',
+          'estimatedMinutes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() >= 3 && data.id.size() <= 32
+        && data.status in ['confirmed', 'preparing', 'on_the_way', 'delivered']
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 32
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 60
+        && data.neighborhood is string && data.neighborhood.size() >= 1 && data.neighborhood.size() <= 100
+        && data.address is string && data.address.size() >= 1 && data.address.size() <= 240
+        && data.deliverySlot in ['express', 'evening', 'tomorrow_morning']
+        && data.paymentMethod in ['cod_cash', 'cod_card']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+        && data.items[0] is map
+        && data.subtotalMad is number && data.subtotalMad >= 0 && data.subtotalMad <= 500000
+        && data.deliveryFeeMad is number && data.deliveryFeeMad >= 0 && data.deliveryFeeMad <= 1000
+        && data.totalMad is number && data.totalMad >= 0 && data.totalMad <= 501000
+        && data.lang in ['fr', 'ar']
+        && (!('courierName' in data) || (data.courierName is string && data.courierName.size() <= 80))
+        && (!('courierPhone' in data) || (data.courierPhone is string && data.courierPhone.size() <= 32))
+        && data.estimatedMinutes is number && data.estimatedMinutes >= 0 && data.estimatedMinutes <= 1440
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTracking(data) {
+      return data.keys().hasAll([
+          'id', 'status', 'city', 'deliverySlot', 'totalMad',
+          'itemCount', 'estimatedMinutes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'status', 'city', 'deliverySlot', 'totalMad',
+          'itemCount', 'courierName', 'estimatedMinutes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() >= 3 && data.id.size() <= 32
+        && data.status in ['confirmed', 'preparing', 'on_the_way', 'delivered']
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 60
+        && data.deliverySlot in ['express', 'evening', 'tomorrow_morning']
+        && data.totalMad is number && data.totalMad >= 0 && data.totalMad <= 501000
+        && data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 500
+        && (!('courierName' in data) || (data.courierName is string && data.courierName.size() <= 80))
+        && data.estimatedMinutes is number && data.estimatedMinutes >= 0 && data.estimatedMinutes <= 1440
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Public Store Catalog (/products/{productId})
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().hidden == false || isAdmin());
+      allow list: if existing().hidden == false || isAdmin();
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // 2. Store Settings (/settings/{settingId})
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'store' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 3. Full Customer Orders with PII (/orders/{orderId}) - Admin read/update only
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrder(incoming())
+        && incoming().id == orderId
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/order_tracking/$(orderId));
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrder(incoming())
+        && (existing().status != 'delivered' || isAdmin())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'estimatedMinutes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // 4. Non-PII Order Tracking (/order_tracking/{orderId}) - Exact ID lookup by guest, list/update by Admin
+    match /order_tracking/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrderTracking(incoming())
+        && incoming().id == orderId
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/orders/$(orderId));
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrderTracking(incoming())
+        && (existing().status != 'delivered' || isAdmin())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'estimatedMinutes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // 5. Admin Registry (/admins/{uid})
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid)
+        && incoming().keys().hasAll(['email', 'addedAt'])
+        && incoming().keys().hasOnly(['email', 'addedAt'])
+        && incoming().email is string && incoming().email.size() >= 3 && incoming().email.size() <= 160
+        && incoming().addedAt == request.time;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+  }
+}

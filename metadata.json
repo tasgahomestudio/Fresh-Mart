@@ -1,0 +1,6 @@
+{
+  "name": "Souk Frais — Marché Frais en Ligne",
+  "description": "Commandez des légumes, fruits et viandes halal frais en ligne au Maroc sans créer de compte, avec suivi de livraison et commande directe par WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
