@@ -274,8 +274,14 @@ export function subscribeStoreSettings(
         : DEFAULT_CATEGORIES;
 
       onData({
-        brandNameFr: String(data.brandNameFr || DEFAULT_STORE_SETTINGS.brandNameFr),
-        brandNameAr: String(data.brandNameAr || DEFAULT_STORE_SETTINGS.brandNameAr),
+        brandNameFr:
+          String(data.brandNameFr || DEFAULT_STORE_SETTINGS.brandNameFr)
+            .replace(/\.ma(?=\s|$)/gi, '')
+            .trim() || DEFAULT_STORE_SETTINGS.brandNameFr,
+        brandNameAr:
+          String(data.brandNameAr || DEFAULT_STORE_SETTINGS.brandNameAr)
+            .replace(/\.ma(?=\s|$)/gi, '')
+            .trim() || DEFAULT_STORE_SETTINGS.brandNameAr,
         merchantWhatsApp: String(data.merchantWhatsApp || DEFAULT_STORE_SETTINGS.merchantWhatsApp),
         deliveryFeeMad: Number(data.deliveryFeeMad ?? DEFAULT_STORE_SETTINGS.deliveryFeeMad),
         freeDeliveryThresholdMad: Number(
@@ -377,8 +383,12 @@ export async function deleteProductFromFirestore(productId: string): Promise<voi
 function buildStoreSettingsPayload(settings: StoreSettings) {
   const cleanPhone = truncateUtf8(settings.merchantWhatsApp || '', 30);
   const payload: Record<string, unknown> = {
-    brandNameFr: truncateUtf8(settings.brandNameFr || '', 80) || 'Souk Frais',
-    brandNameAr: truncateUtf8(settings.brandNameAr || '', 80) || 'سوق طازج',
+    brandNameFr:
+      truncateUtf8((settings.brandNameFr || '').replace(/\.ma(?=\s|$)/gi, '').trim(), 80) ||
+      'GoMarket',
+    brandNameAr:
+      truncateUtf8((settings.brandNameAr || '').replace(/\.ma(?=\s|$)/gi, '').trim(), 80) ||
+      'جو ماركت',
     merchantWhatsApp: cleanPhone.length >= 6 ? cleanPhone : '+212 600 123 456',
     deliveryFeeMad: Math.max(0, Math.min(1000, Number(settings.deliveryFeeMad) || 0)),
     freeDeliveryThresholdMad: Math.max(

@@ -54,8 +54,8 @@ export const DEFAULT_CATEGORIES: CategoryConfig[] = [
 ];
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  brandNameFr: 'Souk Frais',
-  brandNameAr: 'سوق طازج',
+  brandNameFr: 'GoMarket',
+  brandNameAr: 'جو ماركت',
   merchantWhatsApp: DEFAULT_MERCHANT_WHATSAPP,
   deliveryFeeMad: STANDARD_DELIVERY_FEE_MAD,
   freeDeliveryThresholdMad: FREE_DELIVERY_THRESHOLD_MAD,

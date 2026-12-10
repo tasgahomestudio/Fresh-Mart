@@ -345,8 +345,10 @@ export function AdminPanel({
     try {
       await onSaveStoreSettings({
         ...storeSettings,
-        brandNameFr: settingsDraft.brandNameFr.trim() || 'Souk Frais',
-        brandNameAr: settingsDraft.brandNameAr.trim() || 'سوق طازج',
+        brandNameFr:
+          settingsDraft.brandNameFr.replace(/\.ma(?=\s|$)/gi, '').trim() || 'GoMarket',
+        brandNameAr:
+          settingsDraft.brandNameAr.replace(/\.ma(?=\s|$)/gi, '').trim() || 'جو ماركت',
         merchantWhatsApp: settingsDraft.merchantWhatsApp.trim() || '+212 600 123 456',
         deliveryFeeMad: Math.max(0, Number(settingsDraft.deliveryFeeMad) || 0),
         freeDeliveryThresholdMad: Math.max(

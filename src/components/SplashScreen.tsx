@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { motion } from 'motion/react';
-import { BrandIcon } from './BrandLogo';
+import { BrandIcon, stripDotMa, TwoToneBrandText } from './BrandLogo';
 
 interface SplashScreenProps {
   brandNameFr: string;
@@ -15,6 +15,9 @@ export function SplashScreen({
   brandNameAr,
   onFinish,
 }: SplashScreenProps) {
+  const cleanFr = stripDotMa(brandNameFr) || 'GoMarket';
+  const cleanAr = stripDotMa(brandNameAr) || 'جو ماركت';
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       onFinish();
@@ -35,17 +38,17 @@ export function SplashScreen({
       className="fixed inset-0 z-[70] flex flex-col items-center justify-between px-6 py-8 sm:py-12 text-[#FAFAF8] overflow-hidden select-none print:hidden"
       role="dialog"
       aria-modal="true"
-      aria-label={`${brandNameFr} — ${brandNameAr}`}
+      aria-label={`${cleanFr} — ${cleanAr}`}
     >
       {/* Subtle Animated Moroccan Arch Ambient Backdrop */}
       <motion.div
         aria-hidden="true"
         initial={{ opacity: 0, scale: 0.92 }}
-        animate={{ opacity: [0.12, 0.22, 0.14], scale: [0.96, 1.02, 1] }}
+        animate={{ opacity: [0.14, 0.24, 0.16], scale: [0.96, 1.02, 1] }}
         transition={{ duration: 2.4, ease: 'easeOut' }}
         className="pointer-events-none absolute inset-0 flex items-center justify-center"
       >
-        <div className="h-[440px] w-[320px] sm:h-[520px] sm:w-[380px] rounded-t-full rounded-b-3xl border border-[#F59E0B]/30" />
+        <div className="h-[440px] w-[320px] sm:h-[520px] sm:w-[380px] rounded-t-full rounded-b-3xl border border-[#FB923C]/35" />
       </motion.div>
 
       {/* Top Spacer */}
@@ -60,7 +63,7 @@ export function SplashScreen({
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: [0.25, 0.5, 0.25], scale: [0.95, 1.14, 0.95] }}
             transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute h-32 w-32 sm:h-36 sm:w-36 rounded-[34px] border border-[#FBBF24]/50 bg-[#FBBF24]/10"
+            className="absolute h-32 w-32 sm:h-36 sm:w-36 rounded-[34px] border border-[#FB923C]/55 bg-[#F97316]/12"
           />
 
           <motion.div
@@ -72,7 +75,7 @@ export function SplashScreen({
               damping: 20,
               mass: 0.9,
             }}
-            className="relative rounded-[28px] p-1.5 ring-2 ring-[#FBBF24]/60 bg-[#FAFAF8]/10 shadow-2xl"
+            className="relative rounded-[28px] p-1.5 ring-2 ring-[#FB923C]/65 bg-[#FAFAF8]/10 shadow-2xl"
           >
             <motion.div
               animate={{ y: [0, -3, 0] }}
@@ -80,7 +83,7 @@ export function SplashScreen({
             >
               <BrandIcon
                 className="h-24 w-24 sm:h-28 sm:w-28"
-                title={brandNameFr}
+                title={cleanFr}
               />
             </motion.div>
           </motion.div>
@@ -94,18 +97,18 @@ export function SplashScreen({
           transition={{ duration: 0.45, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
           className="mt-7 space-y-1.5"
         >
-          <h1 className="text-2xl sm:text-3xl font-bold text-white">
-            {brandNameAr}
+          <h1 className="text-2xl sm:text-3xl font-bold">
+            <TwoToneBrandText brandName={cleanAr} surface="dark" />
           </h1>
-          <p className="text-base sm:text-lg font-semibold text-[#FBBF24]">
-            مرحباً بكم في {brandNameAr}
+          <p className="text-base sm:text-lg font-semibold text-[#FB923C]">
+            مرحباً بكم في {cleanAr}
           </p>
           <p className="text-xs sm:text-sm text-[#FAFAF8]/85">
             خضر، فواكه ولحوم طازجة تصلكم لباب منزلكم
           </p>
         </motion.div>
 
-        {/* Saffron Moroccan Divider */}
+        {/* Orange & Green Moroccan Divider */}
         <motion.div
           initial={{ opacity: 0, scaleX: 0 }}
           animate={{ opacity: 1, scaleX: 1 }}
@@ -113,9 +116,9 @@ export function SplashScreen({
           className="my-4 flex w-44 items-center gap-2.5"
           aria-hidden="true"
         >
-          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#F59E0B]/75" />
-          <span className="h-2 w-2 rotate-45 bg-[#FBBF24]" />
-          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#F59E0B]/75" />
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#FB923C]/80" />
+          <span className="h-2 w-2 rotate-45 bg-[#FB923C]" />
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#4ADE80]/80" />
         </motion.div>
 
         {/* French Welcome Message */}
@@ -126,11 +129,11 @@ export function SplashScreen({
           transition={{ duration: 0.45, delay: 0.46, ease: [0.16, 1, 0.3, 1] }}
           className="space-y-1"
         >
-          <p className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
-            {brandNameFr}
+          <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+            <TwoToneBrandText brandName={cleanFr} surface="dark" />
           </p>
-          <p className="text-sm sm:text-base font-semibold text-[#FBBF24]">
-            Bienvenue chez {brandNameFr}
+          <p className="text-sm sm:text-base font-semibold text-[#FB923C]">
+            Bienvenue chez {cleanFr}
           </p>
           <p className="text-xs sm:text-sm text-[#FAFAF8]/85">
             La fraîcheur du marché livrée chez vous
@@ -154,7 +157,7 @@ export function SplashScreen({
               ease: 'linear',
             }}
             style={{ transformOrigin: 'left' }}
-            className="h-full w-full bg-[#FBBF24]"
+            className="h-full w-full bg-gradient-to-r from-[#FB923C] to-[#4ADE80]"
           />
         </div>
 

@@ -21,8 +21,8 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Souk Frais — Marché Frais en Ligne',
-          short_name: 'Souk Frais',
+          name: 'GoMarket — Marché Frais en Ligne',
+          short_name: 'GoMarket',
           description:
             'Légumes, fruits et viandes halal frais au Maroc en dirhams (MAD), sans compte, avec envoi WhatsApp et suivi de livraison.',
           theme_color: '#1B4D3E',

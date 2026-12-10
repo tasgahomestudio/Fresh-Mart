@@ -50,7 +50,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { CitySelectionGate } from './components/CitySelectionGate';
 import { SplashScreen } from './components/SplashScreen';
-import { BrandLogo } from './components/BrandLogo';
+import { BrandLogo, stripDotMa } from './components/BrandLogo';
 
 const STORAGE_KEYS = {
   lang: 'soukfrais_lang',
@@ -196,7 +196,8 @@ export default function App() {
   );
 
   const t = TRANSLATIONS[lang];
-  const activeBrandName = lang === 'ar' ? storeSettings.brandNameAr : storeSettings.brandNameFr;
+  const rawBrandName = lang === 'ar' ? storeSettings.brandNameAr : storeSettings.brandNameFr;
+  const activeBrandName = stripDotMa(rawBrandName) || (lang === 'ar' ? 'جو ماركت' : 'GoMarket');
   const activeAccentColor = storeSettings.accentColor || '#1B4D3E';
   const activeAnnouncement =
     storeSettings.showAnnouncement !== false
