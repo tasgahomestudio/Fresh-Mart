@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { Bookmark, PartyPopper, Search, Truck } from 'lucide-react';
+import { ArrowRight, Bookmark, Leaf, PartyPopper, Search, Store, Truck } from 'lucide-react';
 import {
   CartItem,
   CategoryId,
@@ -13,10 +13,11 @@ import {
   SavedCartOrder,
   StoreSettings,
 } from './types';
-import { PRODUCTS as DEFAULT_PRODUCTS } from './data/products';
+import { HERO_IMAGE_SRC, PRODUCTS as DEFAULT_PRODUCTS } from './data/products';
 import {
   DEFAULT_STORE_SETTINGS,
   findLivreurForCity,
+  getLocalizedCategoryName,
   getLocalizedCityName,
   SAMPLE_DEMO_ORDER,
   TRANSLATIONS,
@@ -25,6 +26,7 @@ import { auth, googleProvider } from './firebase';
 import {
   checkIsAdminUser,
   createOrderInFirestore,
+  deleteOrderFromFirestore,
   deleteProductFromFirestore,
   saveProductToFirestore,
   saveStoreSettingsToFirestore,
@@ -33,6 +35,7 @@ import {
   subscribeOrdersAdmin,
   subscribeStoreSettings,
   subscribeVisibleProducts,
+  updateOrderInFirestore,
   updateOrderStatusInFirestore,
 } from './services/firestoreStore';
 import { Header } from './components/Header';
@@ -46,6 +49,8 @@ import { AdminPanel } from './components/AdminPanel';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { CitySelectionGate } from './components/CitySelectionGate';
+import { SplashScreen } from './components/SplashScreen';
+import { BrandLogo } from './components/BrandLogo';
 
 const STORAGE_KEYS = {
   lang: 'soukfrais_lang',
@@ -97,6 +102,7 @@ export default function App() {
   const [hasCloudProducts, setHasCloudProducts] = useState(false);
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [cloudOrders, setCloudOrders] = useState<Order[]>([]);
+  const [ordersSyncError, setOrdersSyncError] = useState<string | null>(null);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -163,6 +169,26 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeOrderId, setActiveOrderId] = useState<string>(() => orders[0]?.id || SAMPLE_DEMO_ORDER.id);
   const [showFreeShippingToast, setShowFreeShippingToast] = useState(false);
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    try {
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+      if (isStandalone) return true;
+      return !sessionStorage.getItem('soukfrais_splash_seen');
+    } catch {
+      return true;
+    }
+  });
+
+  function handleFinishSplash() {
+    setShowSplash(false);
+    try {
+      sessionStorage.setItem('soukfrais_splash_seen', '1');
+    } catch {
+      // Ignore storage failure
+    }
+  }
 
   const products = useMemo(
     () => (hasCloudProducts ? sortProductsCatalog(cloudProducts) : DEFAULT_PRODUCTS),
@@ -171,6 +197,11 @@ export default function App() {
 
   const t = TRANSLATIONS[lang];
   const activeBrandName = lang === 'ar' ? storeSettings.brandNameAr : storeSettings.brandNameFr;
+  const activeAccentColor = storeSettings.accentColor || '#1B4D3E';
+  const activeAnnouncement =
+    storeSettings.showAnnouncement !== false
+      ? (lang === 'ar' ? storeSettings.announcementAr : storeSettings.announcementFr)?.trim() || ''
+      : '';
   const selectedCityLabel = selectedCity
     ? getLocalizedCityName(storeSettings.cities, selectedCity, lang)
     : undefined;
@@ -180,6 +211,10 @@ export default function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     localStorage.setItem(STORAGE_KEYS.lang, lang);
   }, [lang]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--brand-accent', activeAccentColor);
+  }, [activeAccentColor]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
@@ -265,6 +300,15 @@ export default function App() {
     }
   }, [selectedCity, storeSettings.cities]);
 
+  // Keep activeCategory valid if Admin removes a custom category
+  useEffect(() => {
+    if (activeCategory === 'all' || activeCategory === 'favorites') return;
+    const exists = storeSettings.categories.some((c) => c.id === activeCategory);
+    if (!exists) {
+      setActiveCategory('all');
+    }
+  }, [activeCategory, storeSettings.categories]);
+
   function handleSelectCity(cityId: string) {
     setSelectedCity(cityId);
     setIsCityPickerOpen(false);
@@ -306,11 +350,17 @@ export default function App() {
   useEffect(() => {
     if (!authReady || !isAdmin) {
       setCloudOrders([]);
+      setOrdersSyncError(null);
       return;
     }
     const unsubscribe = subscribeOrdersAdmin(
-      (list) => setCloudOrders(list),
-      () => {}
+      (list) => {
+        setOrdersSyncError(null);
+        setCloudOrders(list);
+      },
+      (err) => {
+        setOrdersSyncError(err instanceof Error ? err.message : 'Orders sync error');
+      }
     );
     return () => unsubscribe();
   }, [authReady, isAdmin]);
@@ -415,22 +465,6 @@ export default function App() {
       totalMad,
     };
     setSavedOrders((prev) => [newSaved, ...prev]);
-  }
-
-  function handleSaveSingleItemLocally(product: Product, variantId: string) {
-    const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
-    const unitPriceMad = product.basePriceMad * variant.multiplier;
-    handleSaveItemsAsLocalOrder([
-      {
-        key: `${product.id}__${variant.id}`,
-        productId: product.id,
-        variantId: variant.id,
-        variantLabelFr: variant.labelFr,
-        variantLabelAr: variant.labelAr,
-        unitPriceMad,
-        quantity: 1,
-      },
-    ]);
   }
 
   function handleLoadSavedOrder(saved: SavedCartOrder) {
@@ -573,8 +607,14 @@ export default function App() {
   }
 
   async function handleAdminSaveStoreSettings(next: StoreSettings) {
+    const previous = storeSettings;
     setStoreSettings(next);
-    await saveStoreSettingsToFirestore(next);
+    try {
+      await saveStoreSettingsToFirestore(next);
+    } catch (err) {
+      setStoreSettings(previous);
+      throw err;
+    }
   }
 
   async function handlePublishDefaultCatalog() {
@@ -598,6 +638,16 @@ export default function App() {
     await updateOrderStatusInFirestore(orderId, nextStatus, nextEta);
   }
 
+  async function handleAdminUpdateOrder(updated: Order) {
+    await updateOrderInFirestore(updated);
+    setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+  }
+
+  async function handleAdminDeleteOrder(orderId: string) {
+    await deleteOrderFromFirestore(orderId);
+    setOrders((prev) => prev.filter((o) => o.id !== orderId));
+  }
+
   function handleSaveMerchantWhatsApp(phone: string) {
     const next = { ...storeSettings, merchantWhatsApp: phone };
     setStoreSettings(next);
@@ -612,13 +662,92 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const categoryTabs: { id: CategoryId; label: string }[] = [
-    { id: 'all', label: t.catAll },
-    { id: 'vegetables', label: t.catVegetables },
-    { id: 'fruits', label: t.catFruits },
-    { id: 'meat', label: t.catMeat },
-    { id: 'favorites', label: `${t.catFavorites} (${favorites.length})` },
-  ];
+  const firstProductWithImage = useMemo(
+    () => visibleProducts.find((p) => Boolean(p.imageSrc))?.imageSrc,
+    [visibleProducts]
+  );
+
+  const categoryTabs = useMemo(() => {
+    const allThumb =
+      storeSettings.heroImageSrc?.trim() || firstProductWithImage || HERO_IMAGE_SRC;
+    const favProductImg = visibleProducts.find(
+      (p) => favorites.includes(p.id) && Boolean(p.imageSrc)
+    )?.imageSrc;
+
+    const dynamicTabs = storeSettings.categories.map((cat) => {
+      const firstCatImg = visibleProducts.find(
+        (p) => p.category === cat.id && Boolean(p.imageSrc)
+      )?.imageSrc;
+      const count = visibleProducts.filter((p) => p.category === cat.id).length;
+      return {
+        id: cat.id,
+        label: lang === 'ar' ? cat.nameAr : cat.nameFr,
+        imageSrc: cat.imageSrc?.trim() || firstCatImg || firstProductWithImage,
+        count,
+      };
+    });
+
+    return [
+      { id: 'all', label: t.catAll, imageSrc: allThumb, count: visibleProducts.length },
+      ...dynamicTabs,
+      {
+        id: 'favorites',
+        label: `${t.catFavorites} (${favorites.length})`,
+        imageSrc: favProductImg,
+        count: favorites.length,
+      },
+    ];
+  }, [storeSettings.categories, storeSettings.heroImageSrc, visibleProducts, favorites, firstProductWithImage, lang, t.catAll, t.catFavorites]);
+
+  const categorySections = useMemo(() => {
+    const knownIds = new Set(storeSettings.categories.map((c) => c.id));
+    const sections = storeSettings.categories
+      .map((cat) => {
+        const items = visibleProducts.filter((p) => p.category === cat.id);
+        const firstImg = items.find((p) => Boolean(p.imageSrc))?.imageSrc;
+        return {
+          id: cat.id,
+          label: lang === 'ar' ? cat.nameAr : cat.nameFr,
+          imageSrc: cat.imageSrc?.trim() || firstImg || firstProductWithImage,
+          items,
+        };
+      })
+      .filter((sec) => sec.items.length > 0);
+
+    const orphanItems = visibleProducts.filter((p) => !knownIds.has(p.category));
+    if (orphanItems.length > 0) {
+      sections.push({
+        id: 'other',
+        label: lang === 'ar' ? 'منتجات أخرى' : 'Autres produits',
+        imageSrc: orphanItems.find((p) => Boolean(p.imageSrc))?.imageSrc || firstProductWithImage,
+        items: orphanItems,
+      });
+    }
+
+    return sections;
+  }, [storeSettings.categories, visibleProducts, firstProductWithImage, lang]);
+
+  const isGroupedHomepage = activeCategory === 'all' && !searchQuery.trim();
+  const showHeroSection =
+    storeSettings.showHero !== false && isGroupedHomepage;
+  const heroEyebrow =
+    (lang === 'ar' ? storeSettings.heroEyebrowAr : storeSettings.heroEyebrowFr) || t.heroEyebrow;
+  const heroTitle =
+    (lang === 'ar' ? storeSettings.heroTitleAr : storeSettings.heroTitleFr) || t.heroTitle;
+  const heroSubtitle =
+    (lang === 'ar' ? storeSettings.heroSubtitleAr : storeSettings.heroSubtitleFr) || t.heroSubtitle;
+  const heroCta =
+    (lang === 'ar' ? storeSettings.heroCtaAr : storeSettings.heroCtaFr) || t.browseMarketBtn;
+  const heroImg = storeSettings.heroImageSrc?.trim() || HERO_IMAGE_SRC;
+
+  const activeCategoryLabel =
+    activeCategory === 'favorites'
+      ? `${t.catFavorites} (${favorites.length})`
+      : activeCategory === 'all'
+        ? t.catAll
+        : getLocalizedCategoryName(storeSettings.categories, activeCategory, lang);
+
+  const activeCategoryThumb = categoryTabs.find((c) => c.id === activeCategory)?.imageSrc;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -628,6 +757,7 @@ export default function App() {
           t={t}
           brandName={activeBrandName}
           selectedCityLabel={selectedCityLabel}
+          announcementText={activeAnnouncement}
           cartCount={cartCount}
           savedCount={savedOrders.length}
           favoritesCount={favorites.length}
@@ -642,7 +772,7 @@ export default function App() {
           onSelectCategory={(category) => setActiveCategory(category)}
         />
 
-        <main className="flex-1 pb-24 md:pb-8">
+        <main className="flex-1 pb-24 md:pb-12">
           {activeView === 'market' && (
             <motion.div
               key="view-market"
@@ -650,7 +780,57 @@ export default function App() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.18 }}
             >
-              {/* Sticky Round-Icon Categories Bar (Animated Left-to-Right) */}
+              {/* Catchy Minimalist Customizable Hero Section */}
+              {showHeroSection && (
+                <section className="mx-auto max-w-[1200px] px-4 sm:px-8 pt-4 sm:pt-6 pb-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch overflow-hidden rounded-2xl border border-stone-200/80 bg-white">
+                    <div className="lg:col-span-7 flex flex-col justify-center p-5 sm:p-8 lg:p-10 space-y-3 sm:space-y-4">
+                      <p className="text-xs font-semibold text-[var(--brand-accent)]">
+                        {heroEyebrow}
+                        {selectedCityLabel ? ` · ${selectedCityLabel}` : ''}
+                      </p>
+                      <h1 className="font-display text-2xl sm:text-3xl lg:text-[2.25rem] font-semibold leading-[1.15] text-[#141814] text-balance max-w-2xl">
+                        {heroTitle}
+                      </h1>
+                      <p className="text-sm sm:text-[15px] leading-relaxed text-[#5C635A] max-w-xl">
+                        {heroSubtitle}
+                      </p>
+                      <div className="pt-1 flex flex-wrap items-center gap-3">
+                        <a
+                          href="#catalog-categories"
+                          className="inline-flex items-center gap-2 rounded-lg bg-[var(--brand-accent)] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:opacity-90 transition-all whitespace-nowrap shrink-0"
+                        >
+                          <span>{heroCta}</span>
+                          <ArrowRight className={`h-4 w-4 ${lang === 'ar' ? 'rotate-180' : ''}`} />
+                        </a>
+                        {activeAnnouncement && (
+                          <span className="text-xs text-[#5C635A]">{activeAnnouncement}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-5 relative h-44 sm:h-56 lg:h-auto min-h-[200px] bg-[#F3F3EF]">
+                      {heroImg ? (
+                        <img
+                          src={heroImg}
+                          alt={heroTitle}
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[#5C635A]">
+                          <Leaf className="h-8 w-8 text-[var(--brand-accent)]/60" />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {/* Sticky Round Product-Thumbnail Categories Bar (Animated Left-to-Right) */}
               <CategoryBar
                 lang={lang}
                 categories={categoryTabs}
@@ -664,9 +844,12 @@ export default function App() {
                 onSaveCart={() => handleSaveItemsAsLocalOrder(cart)}
               />
 
-              <section className="mx-auto max-w-[1200px] px-4 sm:px-8 pt-4 pb-6 sm:py-6">
+              <section
+                id="catalog-categories"
+                className="mx-auto max-w-[1200px] px-4 sm:px-8 pt-4 pb-8 sm:py-7"
+              >
                 {/* Mobile Search & Quick Save Cart (Desktop search sits inside sticky bar) */}
-                <div className="flex md:hidden items-center gap-2 mb-4">
+                <div className="flex md:hidden items-center gap-2 mb-5">
                   <div className="relative flex-1">
                     <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 h-4 w-4 text-[#5C635A]" />
                     <input
@@ -674,7 +857,7 @@ export default function App() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={t.searchPlaceholder}
-                      className="w-full rounded-lg border border-stone-300 bg-white ps-9 pe-3 py-2 text-xs text-[#141814] focus:border-[#1B4D3E] focus:outline-none"
+                      className="w-full rounded-lg border border-stone-300 bg-white ps-9 pe-3 py-2 text-xs text-[#141814] focus:border-[var(--brand-accent)] focus:outline-none"
                     />
                   </div>
 
@@ -684,44 +867,156 @@ export default function App() {
                       onClick={() => handleSaveItemsAsLocalOrder(cart)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-[#141814] hover:bg-[#F3F3EF] active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Bookmark className="h-3.5 w-3.5 text-[#1B4D3E]" />
+                      <Bookmark className="h-3.5 w-3.5 text-[var(--brand-accent)]" />
                       <span>{t.saveOrderLocallyBtn}</span>
                     </button>
                   )}
                 </div>
 
-              {/* Compact Grid of Small-Thumbnail Products */}
-              {filteredProducts.length > 0 ? (
-                <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
-                  {filteredProducts.map((product, idx) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      index={idx}
-                      lang={lang}
-                      t={t}
-                      isFavorite={favorites.includes(product.id)}
-                      cartItems={cart.filter((item) => item.productId === product.id)}
-                      onToggleFavorite={handleToggleFavorite}
-                      onAddToCart={handleAddToCart}
-                      onSaveItemOrderLocally={handleSaveSingleItemLocally}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-8 rounded-xl border border-stone-200 bg-white p-8 text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveCategory('all');
-                      setSearchQuery('');
-                    }}
-                    className="rounded-lg bg-[#1B4D3E] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143B2F] cursor-pointer"
-                  >
-                    {t.resetFilters}
-                  </button>
-                </div>
-              )}
+                {/* Homepage Organized by Category in Catchy Minimalist Design */}
+                {isGroupedHomepage ? (
+                  categorySections.length > 0 ? (
+                    <div className="space-y-10">
+                      {categorySections.map((section) => (
+                        <div key={section.id} id={`section-${section.id}`}>
+                          <div className="flex items-center justify-between gap-4 border-b border-stone-200/80 pb-3 mb-4">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="h-9 w-9 rounded-full overflow-hidden border border-stone-200 bg-[#F3F3EF] flex items-center justify-center shrink-0">
+                                {section.imageSrc ? (
+                                  <img
+                                    src={section.imageSrc}
+                                    alt={section.label}
+                                    referrerPolicy="no-referrer"
+                                    loading="lazy"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = 'none';
+                                    }}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <Leaf className="h-4 w-4 text-[var(--brand-accent)]" />
+                                )}
+                              </div>
+                              <div className="flex items-baseline gap-2 min-w-0">
+                                <h2 className="font-display text-lg sm:text-xl font-semibold text-[#141814] truncate">
+                                  {section.label}
+                                </h2>
+                                <span className="text-xs font-mono-num text-[#5C635A] whitespace-nowrap shrink-0">
+                                  · {t.categoryItemCount.replace('{count}', String(section.items.length))}
+                                </span>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveCategory(section.id);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-accent)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              <span>{t.categorySeeAll}</span>
+                              <ArrowRight className={`h-3.5 w-3.5 ${lang === 'ar' ? 'rotate-180' : ''}`} />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4">
+                            {section.items.map((product, idx) => (
+                              <ProductCard
+                                key={product.id}
+                                product={product}
+                                index={idx}
+                                lang={lang}
+                                t={t}
+                                isFavorite={favorites.includes(product.id)}
+                                cartItems={cart.filter((item) => item.productId === product.id)}
+                                onToggleFavorite={handleToggleFavorite}
+                                onAddToCart={handleAddToCart}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-[#5C635A]">
+                      {t.noResultsTitle}
+                    </div>
+                  )
+                ) : (
+                  <div>
+                    <div className="flex items-center justify-between gap-4 border-b border-stone-200/80 pb-3 mb-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-9 w-9 rounded-full overflow-hidden border border-stone-200 bg-[#F3F3EF] flex items-center justify-center shrink-0">
+                          {activeCategoryThumb ? (
+                            <img
+                              src={activeCategoryThumb}
+                              alt={activeCategoryLabel}
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Store className="h-4 w-4 text-[var(--brand-accent)]" />
+                          )}
+                        </div>
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <h2 className="font-display text-lg sm:text-xl font-semibold text-[#141814] truncate">
+                            {activeCategoryLabel}
+                          </h2>
+                          <span className="text-xs font-mono-num text-[#5C635A] whitespace-nowrap shrink-0">
+                            · {t.categoryItemCount.replace('{count}', String(filteredProducts.length))}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('all');
+                          setSearchQuery('');
+                        }}
+                        className="text-xs font-semibold text-[var(--brand-accent)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {t.resetFilters}
+                      </button>
+                    </div>
+
+                    {filteredProducts.length > 0 ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4">
+                        {filteredProducts.map((product, idx) => (
+                          <ProductCard
+                            key={product.id}
+                            product={product}
+                            index={idx}
+                            lang={lang}
+                            t={t}
+                            isFavorite={favorites.includes(product.id)}
+                            cartItems={cart.filter((item) => item.productId === product.id)}
+                            onToggleFavorite={handleToggleFavorite}
+                            onAddToCart={handleAddToCart}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="mt-6 rounded-xl border border-stone-200 bg-white p-8 text-center space-y-3">
+                        <p className="text-sm text-[#5C635A]">{t.categoryEmptyProducts}</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCategory('all');
+                            setSearchQuery('');
+                          }}
+                          className="rounded-lg bg-[var(--brand-accent)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 cursor-pointer"
+                        >
+                          {t.resetFilters}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
             </motion.div>
           )}
@@ -762,6 +1057,7 @@ export default function App() {
               products={products}
               hasCloudProducts={hasCloudProducts}
               cloudOrders={cloudOrders}
+              ordersSyncError={ordersSyncError}
               storeSettings={storeSettings}
               onSignInGoogle={handleAdminSignInGoogle}
               onSignOut={handleAdminSignOut}
@@ -770,10 +1066,37 @@ export default function App() {
               onSaveStoreSettings={handleAdminSaveStoreSettings}
               onPublishDefaultCatalog={handlePublishDefaultCatalog}
               onAdvanceOrderStatus={handleAdminAdvanceOrderStatus}
+              onUpdateOrder={handleAdminUpdateOrder}
+              onDeleteOrder={handleAdminDeleteOrder}
               onBackToShop={() => setActiveView('market')}
             />
           )}
         </main>
+
+        {/* Minimalist Customizable Storefront Footer */}
+        <footer className="border-t border-stone-200/80 bg-white py-6 px-4 sm:px-8 pb-24 md:pb-8 print:hidden">
+          <div className="mx-auto flex max-w-[1200px] flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#5C635A]">
+            <div className="space-y-1.5">
+              <BrandLogo brandName={activeBrandName} size="sm" />
+              <p>
+                {(lang === 'ar' ? storeSettings.footerTaglineAr : storeSettings.footerTaglineFr) ||
+                  t.footerTagline}
+              </p>
+            </div>
+            <div className="space-y-0.5 sm:text-end">
+              <p>
+                {t.footerWhatsAppPrefix}{' '}
+                <span dir="ltr" className="font-mono-num font-semibold text-[#141814]">
+                  {storeSettings.merchantWhatsApp}
+                </span>
+              </p>
+              <p>
+                {(lang === 'ar' ? storeSettings.footerNoteAr : storeSettings.footerNoteFr) ||
+                  t.footerCurrencyNote}
+              </p>
+            </div>
+          </div>
+        </footer>
 
         <CartCheckoutDrawer
           isOpen={isCartOpen}
@@ -851,7 +1174,7 @@ export default function App() {
                   setShowFreeShippingToast(false);
                   setIsCartOpen(true);
                 }}
-                className="pointer-events-auto relative overflow-visible inline-flex items-center gap-2.5 rounded-full bg-[#1B4D3E] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xl ring-2 ring-white/90 hover:bg-[#143B2F] active:scale-95 transition-colors cursor-pointer"
+                className="pointer-events-auto relative overflow-visible inline-flex items-center gap-2.5 rounded-full bg-[var(--brand-accent)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xl ring-2 ring-white/90 hover:opacity-95 active:scale-95 transition-all cursor-pointer"
               >
                 <span aria-hidden="true" className="pointer-events-none absolute inset-0">
                   {[
@@ -899,7 +1222,7 @@ export default function App() {
         </AnimatePresence>
         {/* First-time City Selection Gate / City Switcher */}
         <AnimatePresence>
-          {(!selectedCity || isCityPickerOpen) && activeView !== 'admin' && (
+          {!showSplash && (!selectedCity || isCityPickerOpen) && activeView !== 'admin' && (
             <CitySelectionGate
               key="city-selection-gate"
               lang={lang}
@@ -916,6 +1239,18 @@ export default function App() {
                 setActiveView('admin');
               }}
               onClose={() => setIsCityPickerOpen(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Animated Bilingual Welcome Splash Screen (Installed PWA + Initial Session Launch) */}
+        <AnimatePresence>
+          {showSplash && (
+            <SplashScreen
+              key="pwa-splash-screen"
+              brandNameFr={storeSettings.brandNameFr}
+              brandNameAr={storeSettings.brandNameAr}
+              onFinish={handleFinishSplash}
             />
           )}
         </AnimatePresence>

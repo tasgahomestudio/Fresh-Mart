@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Beef, Bookmark, Carrot, Citrus, Heart, Search, Store } from 'lucide-react';
+import { Bookmark, Heart, Leaf, Search, Store } from 'lucide-react';
 import { CategoryId, Language } from '../types';
 
 export interface CategoryTabItem {
   id: CategoryId;
   label: string;
+  imageSrc?: string;
   count?: number;
 }
 
@@ -21,20 +23,70 @@ interface CategoryBarProps {
   onSaveCart: () => void;
 }
 
-function renderCategoryIcon(id: CategoryId, active: boolean) {
-  const cls = 'h-3.5 w-3.5 sm:h-4 sm:w-4 relative z-10';
-  switch (id) {
-    case 'all':
-      return <Store className={cls} />;
-    case 'vegetables':
-      return <Carrot className={cls} />;
-    case 'fruits':
-      return <Citrus className={cls} />;
-    case 'meat':
-      return <Beef className={cls} />;
-    case 'favorites':
-      return <Heart className={`${cls} ${active ? 'fill-current' : ''}`} />;
+function CategoryThumb({
+  tab,
+  active,
+}: {
+  tab: CategoryTabItem;
+  active: boolean;
+}) {
+  const [imgError, setImgError] = useState(false);
+
+  if (tab.id === 'favorites' && (!tab.imageSrc || imgError)) {
+    return (
+      <span
+        className={`relative z-10 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full overflow-hidden transition-colors shrink-0 ${
+          active
+            ? 'bg-[var(--brand-accent)] text-white shadow-2xs'
+            : 'bg-white text-rose-500 border border-stone-200/90'
+        }`}
+      >
+        <Heart className={`h-4 w-4 ${active || (tab.count ?? 0) > 0 ? 'fill-current' : ''}`} />
+      </span>
+    );
   }
+
+  if (tab.imageSrc && !imgError) {
+    return (
+      <span
+        className={`relative z-10 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full overflow-hidden shrink-0 transition-all ${
+          active
+            ? 'ring-2 ring-[var(--brand-accent)] ring-offset-1 shadow-xs'
+            : 'ring-1 ring-stone-200/90 group-hover:ring-stone-400'
+        }`}
+      >
+        <img
+          src={tab.imageSrc}
+          alt={tab.label}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          onError={() => setImgError(true)}
+          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-110"
+        />
+        {tab.id === 'favorites' && (
+          <span className="absolute inset-0 bg-black/25 flex items-center justify-center">
+            <Heart className="h-3.5 w-3.5 text-white fill-white drop-shadow-xs" />
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`relative z-10 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full overflow-hidden transition-colors shrink-0 ${
+        active
+          ? 'bg-[var(--brand-accent)] text-white shadow-2xs'
+          : 'bg-white text-[var(--brand-accent)] border border-stone-200/90'
+      }`}
+    >
+      {tab.id === 'all' ? (
+        <Store className="h-4 w-4" />
+      ) : (
+        <Leaf className="h-4 w-4" />
+      )}
+    </span>
+  );
 }
 
 export function CategoryBar({
@@ -53,8 +105,8 @@ export function CategoryBar({
 
   return (
     <div className="sticky top-12 sm:top-16 z-30 border-b border-stone-200/80 bg-[#FAFAF8]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-8 py-1.5 sm:py-2.5">
-        {/* Continuous Slow Left-to-Right Animated Round-Icon Categories */}
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-8 py-1.5 sm:py-2">
+        {/* Continuous Slow Left-to-Right Animated Round Product-Thumbnail Categories */}
         <div
           dir="ltr"
           role="tablist"
@@ -82,21 +134,13 @@ export function CategoryBar({
                         tabIndex={isDuplicate ? -1 : 0}
                         whileTap={{ scale: 0.94 }}
                         onClick={() => onSelectCategory(tab.id)}
-                        className={`group relative inline-flex items-center gap-2 rounded-full pe-3 ps-1 py-1 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        className={`group relative inline-flex items-center gap-2 rounded-full pe-3.5 ps-1 py-1 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                           active
-                            ? 'bg-white text-[#141814] border border-[#1B4D3E]/40 shadow-xs'
+                            ? 'bg-white text-[#141814] border border-[var(--brand-accent)] shadow-xs'
                             : 'bg-[#F3F3EF]/90 text-[#5C635A] border border-transparent hover:bg-[#EAEAE2] hover:text-[#141814]'
                         }`}
                       >
-                        <span
-                          className={`relative z-10 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full overflow-hidden transition-colors shrink-0 ${
-                            active
-                              ? 'bg-[#1B4D3E] text-white shadow-2xs'
-                              : 'bg-white text-[#1B4D3E] border border-stone-200/80'
-                          }`}
-                        >
-                          {renderCategoryIcon(tab.id, active)}
-                        </span>
+                        <CategoryThumb key={tab.imageSrc || 'fallback'} tab={tab} active={active} />
                         <span>{tab.label}</span>
                       </motion.button>
                     );
@@ -109,14 +153,14 @@ export function CategoryBar({
 
         {/* Desktop Search + Save Cart inside Sticky Bar */}
         <div className="hidden md:flex items-center gap-2 shrink-0">
-          <div className="relative w-56 lg:w-64">
+          <div className="relative w-52 lg:w-64">
             <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 h-4 w-4 text-[#5C635A]" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full rounded-lg border border-stone-300 bg-white ps-9 pe-3 py-1.5 text-xs sm:text-sm text-[#141814] focus:border-[#1B4D3E] focus:outline-none"
+              className="w-full rounded-lg border border-stone-300 bg-white ps-9 pe-3 py-1.5 text-xs sm:text-sm text-[#141814] focus:border-[var(--brand-accent)] focus:outline-none"
             />
           </div>
 
@@ -126,7 +170,7 @@ export function CategoryBar({
               onClick={onSaveCart}
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#141814] hover:bg-[#F3F3EF] active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Bookmark className="h-3.5 w-3.5 text-[#1B4D3E]" />
+              <Bookmark className="h-3.5 w-3.5 text-[var(--brand-accent)]" />
               <span>{saveCartLabel}</span>
             </button>
           )}

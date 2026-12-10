@@ -8,7 +8,9 @@ import {
   Truck,
 } from 'lucide-react';
 import {
+  CategoryConfig,
   CityConfig,
+  DeliverySlotId,
   Language,
   Order,
   OrderStatus,
@@ -16,6 +18,8 @@ import {
 } from '../types';
 import {
   formatMad,
+  getDeliverySlotLabel,
+  getLocalizedCategoryName,
   getLocalizedCityName,
   getPaymentMethodLabel,
   Translations,
@@ -27,6 +31,8 @@ interface AdminAnalyticsProps {
   orders: Order[];
   products: Product[];
   cities: CityConfig[];
+  categories: CategoryConfig[];
+  syncError?: string | null;
 }
 
 type DateRangeKey = 'all' | 'today' | '7d' | '30d';
@@ -81,6 +87,8 @@ export function AdminAnalytics({
   orders,
   products,
   cities,
+  categories,
+  syncError,
 }: AdminAnalyticsProps) {
   const [dateRange, setDateRange] = useState<DateRangeKey>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
@@ -131,12 +139,16 @@ export function AdminAnalytics({
     const cityMap = new Map<string, CityStat>();
     const courierMap = new Map<string, CourierStat>();
     const productMap = new Map<string, ProductStat>();
-    const categoryStats: Record<'vegetables' | 'fruits' | 'meat' | 'other', { units: number; revenue: number }> = {
-      vegetables: { units: 0, revenue: 0 },
-      fruits: { units: 0, revenue: 0 },
-      meat: { units: 0, revenue: 0 },
-      other: { units: 0, revenue: 0 },
-    };
+    const categoryMap = new Map<string, { id: string; label: string; units: number; revenue: number }>();
+    for (const cat of categories) {
+      categoryMap.set(cat.id, {
+        id: cat.id,
+        label: lang === 'ar' ? cat.nameAr : cat.nameFr,
+        units: 0,
+        revenue: 0,
+      });
+    }
+
     const statusCounts: Record<OrderStatus, number> = {
       confirmed: 0,
       preparing: 0,
@@ -146,6 +158,11 @@ export function AdminAnalytics({
     const paymentStats: Record<'cod_cash' | 'cod_card', { count: number; revenue: number }> = {
       cod_cash: { count: 0, revenue: 0 },
       cod_card: { count: 0, revenue: 0 },
+    };
+    const slotStats: Record<DeliverySlotId, number> = {
+      express: 0,
+      evening: 0,
+      tomorrow_morning: 0,
     };
 
     for (const order of filteredOrders) {
@@ -158,6 +175,9 @@ export function AdminAnalytics({
       if (paymentStats[order.paymentMethod]) {
         paymentStats[order.paymentMethod].count += 1;
         paymentStats[order.paymentMethod].revenue += Number(order.totalMad) || 0;
+      }
+      if (slotStats[order.deliverySlot] !== undefined) {
+        slotStats[order.deliverySlot] += 1;
       }
 
       // City aggregation
@@ -199,18 +219,18 @@ export function AdminAnalytics({
         const lineRev = Number(item.lineTotalMad) || 0;
         totalUnits += qty;
 
-        const cat = productCategoryMap.get(item.productId) || 'other';
-        categoryStats[cat].units += qty;
-        categoryStats[cat].revenue += lineRev;
-
+        const catId = productCategoryMap.get(item.productId) || 'other';
         const catLabel =
-          cat === 'vegetables'
-            ? t.catVegetables
-            : cat === 'fruits'
-              ? t.catFruits
-              : cat === 'meat'
-                ? t.catMeat
-                : '—';
+          catId === 'other' ? '—' : getLocalizedCategoryName(categories, catId, lang);
+        const catBucket = categoryMap.get(catId) || {
+          id: catId,
+          label: catLabel,
+          units: 0,
+          revenue: 0,
+        };
+        catBucket.units += qty;
+        catBucket.revenue += lineRev;
+        categoryMap.set(catId, catBucket);
 
         const pKey = item.productId || (lang === 'ar' ? item.nameAr : item.nameFr);
         const prodEntry = productMap.get(pKey) || {
@@ -273,6 +293,10 @@ export function AdminAnalytics({
     const avgOrderMad = totalOrders > 0 ? totalRevenue / totalOrders : 0;
     const maxDailyOrders = Math.max(1, ...dailyBuckets.map((b) => b.orderCount));
 
+    const categoryRowsList = Array.from(categoryMap.values())
+      .filter((c) => c.id !== 'other' || c.revenue > 0)
+      .sort((a, b) => b.revenue - a.revenue);
+
     return {
       totalOrders,
       activeOrders: totalOrders - deliveredOrders,
@@ -286,11 +310,12 @@ export function AdminAnalytics({
       byProduct,
       dailyBuckets,
       maxDailyOrders,
-      categoryStats,
+      categoryRows: categoryRowsList,
       statusCounts,
       paymentStats,
+      slotStats,
     };
-  }, [filteredOrders, cities, lang, productCategoryMap, t]);
+  }, [filteredOrders, cities, categories, lang, productCategoryMap, t]);
 
   function handleExportCsv() {
     if (filteredOrders.length === 0) return;
@@ -347,23 +372,7 @@ export function AdminAnalytics({
     analytics.dailyBuckets.find((b) => b.dateKey === hoveredDayKey) ||
     analytics.dailyBuckets[analytics.dailyBuckets.length - 1];
 
-  const categoryRows = [
-    {
-      id: 'vegetables' as const,
-      label: t.catVegetables,
-      ...analytics.categoryStats.vegetables,
-    },
-    {
-      id: 'fruits' as const,
-      label: t.catFruits,
-      ...analytics.categoryStats.fruits,
-    },
-    {
-      id: 'meat' as const,
-      label: t.catMeat,
-      ...analytics.categoryStats.meat,
-    },
-  ].sort((a, b) => b.revenue - a.revenue);
+  const categoryRows = analytics.categoryRows;
 
   const totalCategoryRevenue = Math.max(
     1,
@@ -426,6 +435,15 @@ export function AdminAnalytics({
           </button>
         </div>
       </div>
+
+      {syncError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800"
+        >
+          {t.analyticsSyncError}
+        </div>
+      )}
 
       {/* Empty State */}
       {filteredOrders.length === 0 ? (
@@ -733,8 +751,8 @@ export function AdminAnalytics({
             </div>
           </div>
 
-          {/* Operational Breakdown: Category, Status & Payment Methods */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Operational Breakdown: Category, Status, Payment & Delivery Slot */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
             {/* By Category */}
             <div className="rounded-xl border border-stone-200 bg-white p-5">
               <h3 className="flex items-center gap-2 text-sm font-bold text-[#141814] border-b border-stone-100 pb-3">
@@ -805,6 +823,29 @@ export function AdminAnalytics({
                         <span className="block text-[11px] font-semibold text-[#1B4D3E]">
                           {formatMad(stat.revenue, lang)}
                         </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            {/* By Delivery Slot */}
+            <div className="rounded-xl border border-stone-200 bg-white p-5">
+              <h3 className="text-sm font-bold text-[#141814] border-b border-stone-100 pb-3">
+                {t.analyticsBySlotTitle}
+              </h3>
+              <ul className="mt-3 divide-y divide-stone-100 text-xs">
+                {(['express', 'evening', 'tomorrow_morning'] as DeliverySlotId[]).map((slot) => {
+                  const count = analytics.slotStats[slot];
+                  const pct = Math.round((count / analytics.totalOrders) * 100);
+                  return (
+                    <li key={slot} className="flex items-center justify-between gap-2 py-2.5">
+                      <span className="font-medium text-[#141814]">
+                        {getDeliverySlotLabel(slot, lang)}
+                      </span>
+                      <span className="font-mono-num tabular-nums text-[#5C635A] shrink-0">
+                        <strong className="text-[#141814]">{count}</strong> · {pct}%
                       </span>
                     </li>
                   );

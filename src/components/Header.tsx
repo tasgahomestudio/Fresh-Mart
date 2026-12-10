@@ -3,12 +3,14 @@ import { ShoppingBag, Phone, SlidersHorizontal, Pointer, MapPin } from 'lucide-r
 import { CategoryId, Language } from '../types';
 import { Translations } from '../data/translations';
 import { PWAInstallButton } from './PWAInstallButton';
+import { BrandLogo } from './BrandLogo';
 
 interface HeaderProps {
   lang: Language;
   t: Translations;
   brandName: string;
   selectedCityLabel?: string;
+  announcementText?: string;
   cartCount: number;
   savedCount: number;
   favoritesCount: number;
@@ -28,6 +30,7 @@ export function Header({
   t,
   brandName,
   selectedCityLabel,
+  announcementText,
   cartCount,
   savedCount,
   favoritesCount,
@@ -44,7 +47,7 @@ export function Header({
   return (
     <>
       {/* Slim Utility Bar (32px) */}
-      <div className="bg-[#1B4D3E] text-[#FAFAF8] h-8 px-4 sm:px-8">
+      <div className="bg-[var(--brand-accent)] text-[#FAFAF8] h-8 px-4 sm:px-8">
         <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between gap-2 sm:gap-4 text-xs">
           <div className="flex items-center gap-3 min-w-0">
             {selectedCityLabel && onOpenCityPicker && (
@@ -67,6 +70,12 @@ export function Header({
               <Phone className="h-3 w-3" />
               <span dir="ltr" className="font-mono-num">{merchantWhatsApp}</span>
             </button>
+
+            {announcementText && (
+              <span className="hidden lg:inline truncate text-[11px] text-[#FAFAF8]/85 max-w-[360px]">
+                · {announcementText}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
@@ -98,16 +107,16 @@ export function Header({
       {/* Sticky 3-Zone Top Navigation Bar */}
       <div className="sticky top-0 z-40 bg-[#FAFAF8]/95 backdrop-blur-sm border-b border-stone-200/80">
         <header className="mx-auto flex max-w-[1200px] items-center justify-between gap-8 px-4 sm:px-8 h-12 sm:h-16">
-        {/* Zone 1: Single-line Brand Wordmark */}
+        {/* Zone 1: Catchy Brand Emblem + Single-line Wordmark */}
         <button
           type="button"
           onClick={() => {
             onSelectCategory('all');
             onChangeView('market');
           }}
-          className="font-display text-xl font-bold tracking-tight text-[#141814] whitespace-nowrap shrink-0 cursor-pointer"
+          className="whitespace-nowrap shrink-0 cursor-pointer"
         >
-          {brandName}
+          <BrandLogo brandName={brandName} />
         </button>
 
         {/* Zone 2: Concise single-line nav links (desktop/tablet; phones use bottom bar) */}
@@ -157,7 +166,7 @@ export function Header({
             type="button"
             whileTap={{ scale: 0.94 }}
             onClick={onOpenCart}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1B4D3E] px-3.5 sm:px-4 py-2 text-sm font-semibold text-white hover:bg-[#143B2F] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+            className="inline-flex items-center gap-2 rounded-lg bg-[var(--brand-accent)] px-3.5 sm:px-4 py-2 text-sm font-semibold text-white hover:opacity-90 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
           >
             <ShoppingBag className="h-4 w-4" />
             <span className="hidden sm:inline">{t.cartButton}</span>

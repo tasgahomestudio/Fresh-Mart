@@ -5,6 +5,7 @@
     --font-display: 'Fraunces', 'Cairo', Georgia, serif;
     --font-sans: 'Cairo', system-ui, -apple-system, sans-serif;
     --font-mono: 'IBM Plex Mono', monospace;
+    --brand-accent: #1B4D3E;
   }
 
   html {

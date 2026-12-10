@@ -175,9 +175,11 @@ export function CartCheckoutDrawer({
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const cleanPhone = guestDetails.customerPhone.trim();
+    const resolvedCity = guestDetails.city.trim() || cities[0]?.id || 'Casablanca';
     if (
       !guestDetails.customerName.trim() ||
-      !guestDetails.customerPhone.trim() ||
+      cleanPhone.length < 5 ||
       !guestDetails.neighborhood.trim() ||
       !guestDetails.address.trim()
     ) {
@@ -187,6 +189,7 @@ export function CartCheckoutDrawer({
     setErrorMsg(null);
     const created = onPlaceOrder({
       ...guestDetails,
+      city: resolvedCity,
       livreurId: assignedLivreur?.id,
     });
     setCompletedOrder(created);

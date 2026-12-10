@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bookmark, Check, Heart, Plus, ShoppingBag } from 'lucide-react';
+import { Check, Heart, Plus, ShoppingBag } from 'lucide-react';
 import { CartItem, Language, Product } from '../types';
 import { formatMad, Translations } from '../data/translations';
 import { ProductVisual } from './ProductVisual';
@@ -14,7 +14,6 @@ interface ProductCardProps {
   cartItems?: CartItem[];
   onToggleFavorite: (productId: string) => void;
   onAddToCart: (product: Product, variantId: string) => void;
-  onSaveItemOrderLocally: (product: Product, variantId: string) => void;
 }
 
 export function ProductCard({
@@ -26,12 +25,10 @@ export function ProductCard({
   cartItems = [],
   onToggleFavorite,
   onAddToCart,
-  onSaveItemOrderLocally,
 }: ProductCardProps) {
   const defaultVariant = product.variants.find((v) => v.multiplier === 1) ?? product.variants[0];
   const [selectedVariantId, setSelectedVariantId] = useState<string>(defaultVariant.id);
   const [justAdded, setJustAdded] = useState(false);
-  const [justSaved, setJustSaved] = useState(false);
 
   const selectedVariant =
     product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0];
@@ -50,25 +47,19 @@ export function ProductCard({
     window.setTimeout(() => setJustAdded(false), 1000);
   }
 
-  function handleSaveLocal() {
-    onSaveItemOrderLocally(product, selectedVariant.id);
-    setJustSaved(true);
-    window.setTimeout(() => setJustSaved(false), 1200);
-  }
-
   return (
     <motion.article
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.24,
-        delay: Math.min(index * 0.03, 0.24),
+        duration: 0.22,
+        delay: Math.min(index * 0.025, 0.2),
         ease: [0.16, 1, 0.3, 1],
       }}
-      className={`group flex flex-col overflow-hidden rounded-xl border bg-white shadow-2xs transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-md ${
+      className={`group flex flex-col overflow-hidden rounded-xl border bg-white shadow-2xs transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md ${
         isInCart
-          ? 'border-[#1B4D3E]/60 ring-1 ring-[#1B4D3E]/15'
-          : 'border-stone-200/90 hover:border-[#1B4D3E]/30'
+          ? 'border-[var(--brand-accent)]/60 ring-1 ring-[var(--brand-accent)]/15'
+          : 'border-stone-200/90 hover:border-stone-300'
       }`}
     >
       <div className="relative">
@@ -82,7 +73,7 @@ export function ProductCard({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.8, y: -4 }}
               transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-              className="pointer-events-none absolute top-2 end-2 z-10 inline-flex items-center gap-1 rounded-lg bg-[#1B4D3E] px-2 py-1 text-[11px] font-semibold text-white shadow-sm ring-1 ring-white/80"
+              className="pointer-events-none absolute top-2 end-2 z-10 inline-flex items-center gap-1 rounded-lg bg-[var(--brand-accent)] px-2 py-1 text-[11px] font-semibold text-white shadow-sm ring-1 ring-white/80"
             >
               <Check className="h-3 w-3 shrink-0" />
               <span className="font-mono-num">
@@ -113,7 +104,7 @@ export function ProductCard({
                     active
                       ? 'bg-[#141814] text-white shadow-2xs'
                       : variantAdded
-                        ? 'bg-[#1B4D3E]/10 text-[#1B4D3E] font-semibold'
+                        ? 'bg-[var(--brand-accent)]/10 text-[var(--brand-accent)] font-semibold'
                         : 'bg-[#F3F3EF] text-[#5C635A] hover:text-[#141814]'
                   }`}
                 >
@@ -122,7 +113,7 @@ export function ProductCard({
                     <span
                       aria-hidden="true"
                       className={`ms-1 inline-block h-1.5 w-1.5 rounded-full align-middle ${
-                        active ? 'bg-[#FBBF24]' : 'bg-[#1B4D3E]'
+                        active ? 'bg-[#FBBF24]' : 'bg-[var(--brand-accent)]'
                       }`}
                     />
                   )}
@@ -133,60 +124,39 @@ export function ProductCard({
         </div>
 
         <div className="mt-3 pt-2.5 border-t border-stone-100 space-y-2.5">
-          {/* Row 1: Price + Small Favorite & Save Locally Buttons */}
+          {/* Row 1: Price + Favorite Heart Button */}
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono-num text-sm font-bold text-[#141814] whitespace-nowrap">
               {formatMad(priceMad, lang)}
             </span>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.86 }}
-                onClick={() => onToggleFavorite(product.id)}
-                aria-label={isFavorite ? t.favoriteRemoveLabel : t.favoriteAddLabel}
-                title={isFavorite ? t.favoriteRemoveLabel : t.favoriteAddLabel}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                  isFavorite
-                    ? 'border-rose-200 bg-rose-50 text-rose-600'
-                    : 'border-stone-200 bg-[#FAFAF8] text-[#5C635A] hover:text-[#141814]'
-                }`}
-              >
-                <Heart className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />
-              </motion.button>
-
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.86 }}
-                onClick={handleSaveLocal}
-                aria-label={t.saveOrderLocallyBtn}
-                title={t.saveOrderLocallyBtn}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                  justSaved
-                    ? 'border-[#1B4D3E] bg-[#1B4D3E]/10 text-[#1B4D3E]'
-                    : 'border-stone-200 bg-[#FAFAF8] text-[#5C635A] hover:text-[#141814]'
-                }`}
-              >
-                {justSaved ? (
-                  <Check className="h-3.5 w-3.5" />
-                ) : (
-                  <Bookmark className="h-3.5 w-3.5" />
-                )}
-              </motion.button>
-            </div>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.86 }}
+              onClick={() => onToggleFavorite(product.id)}
+              aria-label={isFavorite ? t.favoriteRemoveLabel : t.favoriteAddLabel}
+              title={isFavorite ? t.favoriteRemoveLabel : t.favoriteAddLabel}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors shrink-0 cursor-pointer ${
+                isFavorite
+                  ? 'border-rose-200 bg-rose-50 text-rose-600'
+                  : 'border-stone-200 bg-[#FAFAF8] text-[#5C635A] hover:text-[#141814]'
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />
+            </motion.button>
           </div>
 
-          {/* Row 2: Full-Width Add to Cart Button (Marked when already in cart) */}
+          {/* Row 2: Full-Width Add to Cart Button */}
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={handleAdd}
-            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
               justAdded
                 ? 'bg-[#D97706] text-white hover:bg-[#B45309]'
                 : selectedVariantQty > 0
-                  ? 'border border-[#1B4D3E] bg-[#1B4D3E]/10 text-[#1B4D3E] hover:bg-[#1B4D3E]/15'
-                  : 'bg-[#1B4D3E] text-white hover:bg-[#143B2F]'
+                  ? 'border border-[var(--brand-accent)] bg-[var(--brand-accent)]/10 text-[var(--brand-accent)] hover:bg-[var(--brand-accent)]/15'
+                  : 'bg-[var(--brand-accent)] text-white hover:opacity-90'
             }`}
           >
             {justAdded ? (

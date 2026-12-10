@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { Check, MapPin, SlidersHorizontal, Truck, X } from 'lucide-react';
 import { CityConfig, Language, LivreurConfig } from '../types';
 import { findLivreurForCity, Translations } from '../data/translations';
+import { BrandLogo } from './BrandLogo';
 
 interface CitySelectionGateProps {
   lang: Language;
@@ -43,9 +44,7 @@ export function CitySelectionGate({
     >
       {/* Top Gate Bar */}
       <div className="border-b border-stone-200/80 bg-white/95 backdrop-blur-sm px-4 sm:px-8 h-14 flex items-center justify-between gap-4 shrink-0">
-        <span className="font-display text-xl font-bold tracking-tight text-[#141814] whitespace-nowrap shrink-0">
-          {brandName}
-        </span>
+        <BrandLogo brandName={brandName} />
 
         <div className="flex items-center gap-3 shrink-0">
           <button

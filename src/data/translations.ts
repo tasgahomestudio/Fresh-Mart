@@ -1,4 +1,5 @@
 import {
+  CategoryConfig,
   CityConfig,
   DeliverySlotId,
   Language,
@@ -31,6 +32,27 @@ export const DEFAULT_LIVREURS: LivreurConfig[] = [
   { id: 'liv-fes', name: 'Mehdi Alaoui', whatsapp: '+212 667 51 28 93', cityId: 'Fès' },
 ];
 
+export const DEFAULT_CATEGORIES: CategoryConfig[] = [
+  {
+    id: 'vegetables',
+    nameFr: 'Légumes',
+    nameAr: 'خضروات',
+    imageSrc: '/src/assets/images/veg_tomatoes_peppers_1796766322760.jpg',
+  },
+  {
+    id: 'fruits',
+    nameFr: 'Fruits',
+    nameAr: 'فواكه',
+    imageSrc: '/src/assets/images/fruit_citrus_pomegranate_1796766323909.jpg',
+  },
+  {
+    id: 'meat',
+    nameFr: 'Viandes Halal',
+    nameAr: 'لحوم حلال',
+    imageSrc: '/src/assets/images/meat_halal_beef_lamb_1796766324429.jpg',
+  },
+];
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   brandNameFr: 'Souk Frais',
   brandNameAr: 'سوق طازج',
@@ -39,7 +61,40 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   freeDeliveryThresholdMad: FREE_DELIVERY_THRESHOLD_MAD,
   cities: DEFAULT_CITIES,
   livreurs: DEFAULT_LIVREURS,
+  categories: DEFAULT_CATEGORIES,
+  accentColor: '#1B4D3E',
+  showAnnouncement: true,
+  announcementFr: 'Livraison offerte dès 200 DH · Commande directe sur WhatsApp',
+  announcementAr: 'توصيل مجاني ابتداءً من 200 د.م. · طلب مباشر عبر واتساب',
+  showHero: true,
+  heroEyebrowFr: 'Marché du matin · Prix en MAD',
+  heroEyebrowAr: 'سوق الصباح · الأسعار بالدرهم المغربي',
+  heroTitleFr: 'Légumes, fruits et viandes halal livrés frais chez vous',
+  heroTitleAr: 'خضروات، فواكه ولحوم حلال طازجة تصلك لباب منزلك',
+  heroSubtitleFr:
+    'Sélection fraîche du jour livrée directement dans votre ville sans création de compte.',
+  heroSubtitleAr: 'منتجات اليوم طازجة تُسلّم مباشرة لمدينتك دون الحاجة لإنشاء حساب.',
+  heroCtaFr: 'Parcourir le marché',
+  heroCtaAr: 'تصفح المنتجات',
+  heroImageSrc: '/src/assets/images/hero_fresh_harvest_1796766322877.jpg',
+  footerTaglineFr: 'Produits frais du Maroc · Livraison réfrigérée 7j/7',
+  footerTaglineAr: 'منتجات مغربية طازجة · توصيل مبرد طوال الأسبوع',
+  footerNoteFr: 'Tous les prix sont affichés en Dirham marocain (DH / د.م.).',
+  footerNoteAr: 'جميع الأسعار معروضة بالدرهم المغربي (د.م. / DH).',
 };
+
+export function getLocalizedCategoryName(
+  categories: CategoryConfig[],
+  categoryId: string,
+  lang: Language
+): string {
+  const found = categories.find((c) => c.id === categoryId);
+  if (found) return lang === 'ar' ? found.nameAr : found.nameFr;
+  if (categoryId === 'vegetables') return lang === 'ar' ? 'خضروات' : 'Légumes';
+  if (categoryId === 'fruits') return lang === 'ar' ? 'فواكه' : 'Fruits';
+  if (categoryId === 'meat') return lang === 'ar' ? 'لحوم حلال' : 'Viandes Halal';
+  return categoryId;
+}
 
 export function findLivreursForCity(
   livreurs: LivreurConfig[],
@@ -451,6 +506,7 @@ export interface Translations {
   analyticsByCategoryTitle: string;
   analyticsByStatusTitle: string;
   analyticsByPaymentTitle: string;
+  analyticsBySlotTitle: string;
   analyticsColCity: string;
   analyticsColCourier: string;
   analyticsColProduct: string;
@@ -464,6 +520,52 @@ export interface Translations {
   analyticsEmptyTitle: string;
   analyticsEmptyDesc: string;
   analyticsResetFilterBtn: string;
+  analyticsSyncError: string;
+  adminTabCategories: string;
+  adminCategoriesTitle: string;
+  adminCategoriesDesc: string;
+  adminCatNameFrLabel: string;
+  adminCatNameArLabel: string;
+  adminCatImageLabel: string;
+  adminAddCategoryBtn: string;
+  adminCatMinOneError: string;
+  adminCatProductsCount: string;
+  adminSiteIdentityTitle: string;
+  adminSiteColorLabel: string;
+  adminSiteAnnouncementLabel: string;
+  adminSiteAnnouncementTextFr: string;
+  adminSiteAnnouncementTextAr: string;
+  adminSiteHeroSectionTitle: string;
+  adminSiteShowHeroLabel: string;
+  adminSiteHeroEyebrowFr: string;
+  adminSiteHeroEyebrowAr: string;
+  adminSiteHeroTitleFr: string;
+  adminSiteHeroTitleAr: string;
+  adminSiteHeroSubtitleFr: string;
+  adminSiteHeroSubtitleAr: string;
+  adminSiteHeroCtaFr: string;
+  adminSiteHeroCtaAr: string;
+  adminSiteHeroImageLabel: string;
+  adminSiteDeliverySectionTitle: string;
+  adminSiteFooterSectionTitle: string;
+  adminSiteFooterTaglineFr: string;
+  adminSiteFooterTaglineAr: string;
+  adminSiteFooterNoteFr: string;
+  adminSiteFooterNoteAr: string;
+  adminSiteResetThemeBtn: string;
+  categorySeeAll: string;
+  categoryItemCount: string;
+  categoryEmptyProducts: string;
+  adminOrderEditBtn: string;
+  adminOrderDeleteBtn: string;
+  adminOrderDeleteConfirmBtn: string;
+  adminEditOrderTitle: string;
+  adminSaveOrderBtn: string;
+  adminOrderStatusLabel: string;
+  adminOrderEtaLabel: string;
+  adminOrderItemsLabel: string;
+  adminOrderAddItemBtn: string;
+  adminOrderItemMinOneError: string;
 }
 
 export const TRANSLATIONS: Record<Language, Translations> = {
@@ -698,6 +800,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     analyticsByCategoryTitle: 'Ventes par catégorie',
     analyticsByStatusTitle: 'Répartition par statut',
     analyticsByPaymentTitle: 'Modes de paiement',
+    analyticsBySlotTitle: 'Créneaux de livraison',
     analyticsColCity: 'Ville',
     analyticsColCourier: 'Livreur',
     analyticsColProduct: 'Produit',
@@ -708,9 +811,57 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     analyticsDeliveredLabel: 'Livrées',
     analyticsActiveLabel: 'En cours',
     analyticsUnassignedCourier: 'Boutique principale',
-    analyticsEmptyTitle: 'Aucune commande sur cette période',
-    analyticsEmptyDesc: 'Les statistiques apparaîtront automatiquement dès qu’une commande sera passée.',
+    analyticsEmptyTitle: 'Aucune commande réelle sur cette période',
+    analyticsEmptyDesc:
+      'Les statistiques affichent uniquement les vraies commandes clients enregistrées dans Firestore (aucune donnée fictive).',
     analyticsResetFilterBtn: 'Tout afficher',
+    analyticsSyncError: 'Impossible de charger les commandes en direct depuis Firestore.',
+    adminTabCategories: 'Catégories',
+    adminCategoriesTitle: 'Catégories de la boutique',
+    adminCategoriesDesc:
+      'Ajoutez, modifiez ou supprimez des catégories et personnalisez leur miniature affichée au-dessus des produits.',
+    adminCatNameFrLabel: 'Nom catégorie (FR)',
+    adminCatNameArLabel: 'Nom catégorie (AR)',
+    adminCatImageLabel: 'Miniature de la catégorie (image réelle)',
+    adminAddCategoryBtn: 'Ajouter la catégorie',
+    adminCatMinOneError: 'Au moins une catégorie doit rester active.',
+    adminCatProductsCount: '{count} produit(s)',
+    adminSiteIdentityTitle: 'Identité, couleur & bannière',
+    adminSiteColorLabel: 'Couleur principale du site',
+    adminSiteAnnouncementLabel: 'Afficher le bandeau d’annonce en haut',
+    adminSiteAnnouncementTextFr: 'Texte d’annonce (FR)',
+    adminSiteAnnouncementTextAr: 'Texte d’annonce (AR)',
+    adminSiteHeroSectionTitle: 'Section d’accueil (Hero minimaliste)',
+    adminSiteShowHeroLabel: 'Afficher la section d’accueil sur la page principale',
+    adminSiteHeroEyebrowFr: 'Surtitre d’accueil (FR)',
+    adminSiteHeroEyebrowAr: 'Surtitre d’accueil (AR)',
+    adminSiteHeroTitleFr: 'Grand titre d’accueil (FR)',
+    adminSiteHeroTitleAr: 'Grand titre d’accueil (AR)',
+    adminSiteHeroSubtitleFr: 'Sous-titre d’accueil (FR)',
+    adminSiteHeroSubtitleAr: 'Sous-titre d’accueil (AR)',
+    adminSiteHeroCtaFr: 'Texte du bouton principal (FR)',
+    adminSiteHeroCtaAr: 'Texte du bouton principal (AR)',
+    adminSiteHeroImageLabel: 'Image principale d’accueil',
+    adminSiteDeliverySectionTitle: 'WhatsApp & Tarifs de livraison',
+    adminSiteFooterSectionTitle: 'Pied de page (Footer)',
+    adminSiteFooterTaglineFr: 'Slogan pied de page (FR)',
+    adminSiteFooterTaglineAr: 'Slogan pied de page (AR)',
+    adminSiteFooterNoteFr: 'Note bas de page (FR)',
+    adminSiteFooterNoteAr: 'Note bas de page (AR)',
+    adminSiteResetThemeBtn: 'Rétablir les valeurs par défaut',
+    categorySeeAll: 'Voir tout',
+    categoryItemCount: '{count} produits',
+    categoryEmptyProducts: 'Aucun produit disponible dans cette catégorie pour le moment.',
+    adminOrderEditBtn: 'Modifier',
+    adminOrderDeleteBtn: 'Supprimer',
+    adminOrderDeleteConfirmBtn: 'Confirmer ?',
+    adminEditOrderTitle: 'Modifier la commande',
+    adminSaveOrderBtn: 'Enregistrer la commande',
+    adminOrderStatusLabel: 'Statut de la commande',
+    adminOrderEtaLabel: 'Délai estimé (min)',
+    adminOrderItemsLabel: 'Articles de la commande',
+    adminOrderAddItemBtn: 'Ajouter un produit',
+    adminOrderItemMinOneError: 'La commande doit contenir au moins un article.',
   },
   ar: {
     brandName: 'سوق طازج',
@@ -943,6 +1094,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     analyticsByCategoryTitle: 'المبيعات حسب الفئة',
     analyticsByStatusTitle: 'توزيع حالات الطلبات',
     analyticsByPaymentTitle: 'طرق الدفع',
+    analyticsBySlotTitle: 'فترات التوصيل',
     analyticsColCity: 'المدينة',
     analyticsColCourier: 'الموزّع',
     analyticsColProduct: 'المنتج',
@@ -953,8 +1105,56 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     analyticsDeliveredLabel: 'مكتملة',
     analyticsActiveLabel: 'جارية',
     analyticsUnassignedCourier: 'المتجر الرئيسي',
-    analyticsEmptyTitle: 'لا توجد طلبات في هذه الفترة',
-    analyticsEmptyDesc: 'ستظهر الإحصائيات والرسوم البيانية تلقائياً بمجرد تسجيل طلبات.',
+    analyticsEmptyTitle: 'لا توجد طلبات حقيقية في هذه الفترة',
+    analyticsEmptyDesc:
+      'تعرض الإحصائيات طلبات الزبائن الحقيقية المسجلة في قاعدة البيانات فقط (بدون أي بيانات وهمية).',
     analyticsResetFilterBtn: 'عرض كل البيانات',
+    analyticsSyncError: 'تعذر تحميل الطلبات المباشرة من قاعدة البيانات.',
+    adminTabCategories: 'الفئات',
+    adminCategoriesTitle: 'فئات المتجر',
+    adminCategoriesDesc:
+      'أضف، عدّل أو احذف الفئات وخصّص صورة كل فئة لتظهر في الشريط العلوي وتنظيم الصفحة الرئيسية.',
+    adminCatNameFrLabel: 'اسم الفئة (فرنسي)',
+    adminCatNameArLabel: 'اسم الفئة (عربي)',
+    adminCatImageLabel: 'صورة مصغرة للفئة (صورة حقيقية)',
+    adminAddCategoryBtn: 'إضافة الفئة',
+    adminCatMinOneError: 'يجب الإبقاء على فئة واحدة على الأقل.',
+    adminCatProductsCount: '{count} منتج',
+    adminSiteIdentityTitle: 'الهوية، الألوان وشريط الإعلان',
+    adminSiteColorLabel: 'اللون الرئيسي للموقع',
+    adminSiteAnnouncementLabel: 'إظهار شريط الإعلان العلوي',
+    adminSiteAnnouncementTextFr: 'نص الإعلان (فرنسي)',
+    adminSiteAnnouncementTextAr: 'نص الإعلان (عربي)',
+    adminSiteHeroSectionTitle: 'واجهة الترحيب الرئيسية',
+    adminSiteShowHeroLabel: 'إظهار قسم الترحيب في الصفحة الرئيسية',
+    adminSiteHeroEyebrowFr: 'العنوان الفرعي العلوي (فرنسي)',
+    adminSiteHeroEyebrowAr: 'العنوان الفرعي العلوي (عربي)',
+    adminSiteHeroTitleFr: 'العنوان الرئيسي للواجهة (فرنسي)',
+    adminSiteHeroTitleAr: 'العنوان الرئيسي للواجهة (عربي)',
+    adminSiteHeroSubtitleFr: 'الوصف المختصر للواجهة (فرنسي)',
+    adminSiteHeroSubtitleAr: 'الوصف المختصر للواجهة (عربي)',
+    adminSiteHeroCtaFr: 'نص زر التصفح (فرنسي)',
+    adminSiteHeroCtaAr: 'نص زر التصفح (عربي)',
+    adminSiteHeroImageLabel: 'الصورة الرئيسية للواجهة',
+    adminSiteDeliverySectionTitle: 'واتساب وأسعار التوصيل',
+    adminSiteFooterSectionTitle: 'تذييل الموقع (Footer)',
+    adminSiteFooterTaglineFr: 'شعار التذييل (فرنسي)',
+    adminSiteFooterTaglineAr: 'شعار التذييل (عربي)',
+    adminSiteFooterNoteFr: 'ملاحظة أسفل الصفحة (فرنسي)',
+    adminSiteFooterNoteAr: 'ملاحظة أسفل الصفحة (عربي)',
+    adminSiteResetThemeBtn: 'استعادة القيم الافتراضية',
+    categorySeeAll: 'عرض الكل',
+    categoryItemCount: '{count} منتجات',
+    categoryEmptyProducts: 'لا توجد منتجات متاحة في هذه الفئة حالياً.',
+    adminOrderEditBtn: 'تعديل',
+    adminOrderDeleteBtn: 'حذف',
+    adminOrderDeleteConfirmBtn: 'تأكيد الحذف؟',
+    adminEditOrderTitle: 'تعديل الطلب',
+    adminSaveOrderBtn: 'حفظ التعديلات',
+    adminOrderStatusLabel: 'حالة الطلب',
+    adminOrderEtaLabel: 'الوقت المتوقع (دقيقة)',
+    adminOrderItemsLabel: 'المنتجات المطلوبة',
+    adminOrderAddItemBtn: 'إضافة منتج',
+    adminOrderItemMinOneError: 'يجب أن يحتوي الطلب على منتج واحد على الأقل.',
   },
 };

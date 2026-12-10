@@ -6,7 +6,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "category": { "type": "string", "enum": ["vegetables", "fruits", "meat"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "nameFr": { "type": "string", "minLength": 1, "maxLength": 120 },
         "nameAr": { "type": "string", "minLength": 1, "maxLength": 120 },
         "originFr": { "type": "string", "maxLength": 120 },
@@ -28,7 +28,7 @@
     },
     "StoreSettings": {
       "title": "StoreSettings",
-      "description": "Storefront branding, WhatsApp number, delivery fee configuration, cities, and city-assigned couriers.",
+      "description": "Storefront branding, categories, hero & site customization, WhatsApp number, delivery fee configuration, cities, and city-assigned couriers.",
       "type": "object",
       "properties": {
         "brandNameFr": { "type": "string", "minLength": 1, "maxLength": 80 },
@@ -38,6 +38,25 @@
         "freeDeliveryThresholdMad": { "type": "number" },
         "cities": { "type": "array" },
         "livreurs": { "type": "array" },
+        "categories": { "type": "array" },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "showAnnouncement": { "type": "boolean" },
+        "announcementFr": { "type": "string", "maxLength": 160 },
+        "announcementAr": { "type": "string", "maxLength": 160 },
+        "showHero": { "type": "boolean" },
+        "heroEyebrowFr": { "type": "string", "maxLength": 120 },
+        "heroEyebrowAr": { "type": "string", "maxLength": 120 },
+        "heroTitleFr": { "type": "string", "maxLength": 160 },
+        "heroTitleAr": { "type": "string", "maxLength": 160 },
+        "heroSubtitleFr": { "type": "string", "maxLength": 360 },
+        "heroSubtitleAr": { "type": "string", "maxLength": 360 },
+        "heroCtaFr": { "type": "string", "maxLength": 60 },
+        "heroCtaAr": { "type": "string", "maxLength": 60 },
+        "heroImageSrc": { "type": "string", "maxLength": 250000 },
+        "footerTaglineFr": { "type": "string", "maxLength": 160 },
+        "footerTaglineAr": { "type": "string", "maxLength": 160 },
+        "footerNoteFr": { "type": "string", "maxLength": 160 },
+        "footerNoteAr": { "type": "string", "maxLength": 160 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["brandNameFr", "brandNameAr", "merchantWhatsApp", "deliveryFeeMad", "freeDeliveryThresholdMad", "updatedAt"]

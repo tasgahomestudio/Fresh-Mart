@@ -87,21 +87,21 @@ export function MobileBottomNav({
               whileTap={{ scale: 0.9 }}
               onClick={item.onClick}
               className={`relative flex h-full flex-col items-center justify-center gap-1 px-1 transition-colors cursor-pointer ${
-                item.active ? 'text-[#1B4D3E]' : 'text-[#5C635A]'
+                item.active ? 'text-[var(--brand-accent)]' : 'text-[#5C635A]'
               }`}
             >
               {item.active && (
                 <motion.span
                   layoutId="mobile-bottom-indicator"
                   transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                  className="absolute top-0 h-0.5 w-8 rounded-full bg-[#1B4D3E]"
+                  className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--brand-accent)]"
                 />
               )}
 
               <div className="relative">
                 <Icon
                   className={`h-5 w-5 ${
-                    item.active && item.id === 'favorites' ? 'fill-[#1B4D3E]' : ''
+                    item.active && item.id === 'favorites' ? 'fill-[var(--brand-accent)]' : ''
                   }`}
                 />
                 {item.badge > 0 && (
@@ -123,7 +123,7 @@ export function MobileBottomNav({
           type="button"
           whileTap={{ scale: 0.9 }}
           onClick={onOpenCart}
-          className="relative flex h-full flex-col items-center justify-center gap-1 px-1 text-[#1B4D3E] cursor-pointer"
+          className="relative flex h-full flex-col items-center justify-center gap-1 px-1 text-[var(--brand-accent)] cursor-pointer"
         >
           <AnimatePresence>
             {cartCount > 0 && !isCartOpen && (
@@ -146,7 +146,7 @@ export function MobileBottomNav({
             )}
           </AnimatePresence>
 
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-[#1B4D3E] text-white shadow-xs">
+          <div className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--brand-accent)] text-white shadow-xs">
             <ShoppingBag className="h-4 w-4" />
             {cartCount > 0 && (
               <motion.span

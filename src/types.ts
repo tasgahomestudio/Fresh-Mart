@@ -1,6 +1,6 @@
 export type Language = 'fr' | 'ar';
 
-export type CategoryId = 'all' | 'vegetables' | 'fruits' | 'meat' | 'favorites';
+export type CategoryId = string;
 
 export type OrderStatus = 'confirmed' | 'preparing' | 'on_the_way' | 'delivered';
 
@@ -15,9 +15,16 @@ export interface ProductVariant {
   multiplier: number;
 }
 
+export interface CategoryConfig {
+  id: string;
+  nameFr: string;
+  nameAr: string;
+  imageSrc?: string;
+}
+
 export interface Product {
   id: string;
-  category: Exclude<CategoryId, 'all' | 'favorites'>;
+  category: string;
   nameFr: string;
   nameAr: string;
   originFr: string;
@@ -56,6 +63,25 @@ export interface StoreSettings {
   freeDeliveryThresholdMad: number;
   cities: CityConfig[];
   livreurs: LivreurConfig[];
+  categories: CategoryConfig[];
+  accentColor?: string;
+  showAnnouncement?: boolean;
+  announcementFr?: string;
+  announcementAr?: string;
+  showHero?: boolean;
+  heroEyebrowFr?: string;
+  heroEyebrowAr?: string;
+  heroTitleFr?: string;
+  heroTitleAr?: string;
+  heroSubtitleFr?: string;
+  heroSubtitleAr?: string;
+  heroCtaFr?: string;
+  heroCtaAr?: string;
+  heroImageSrc?: string;
+  footerTaglineFr?: string;
+  footerTaglineAr?: string;
+  footerNoteFr?: string;
+  footerNoteAr?: string;
 }
 
 export interface CartItem {

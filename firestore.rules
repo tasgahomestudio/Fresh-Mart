@@ -25,8 +25,8 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (request.auth.token.email == 'tasgahomestudio@gmail.com' && request.auth.token.email_verified == true)
+        (request.auth.token.email == 'tasgahomestudio@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
 
@@ -40,7 +40,7 @@ service cloud.firestore {
           'hidden', 'updatedAt'
         ])
         && isValidId(data.id)
-        && data.category in ['vegetables', 'fruits', 'meat']
+        && isValidId(data.category) && data.category.size() <= 60
         && data.nameFr is string && data.nameFr.size() >= 1 && data.nameFr.size() <= 120
         && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 120
         && (!('originFr' in data) || (data.originFr is string && data.originFr.size() <= 120))
@@ -67,13 +67,36 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'brandNameFr', 'brandNameAr', 'merchantWhatsApp',
-          'deliveryFeeMad', 'freeDeliveryThresholdMad', 'cities', 'livreurs', 'updatedAt'
+          'deliveryFeeMad', 'freeDeliveryThresholdMad', 'cities', 'livreurs', 'categories',
+          'accentColor', 'showAnnouncement', 'announcementFr', 'announcementAr',
+          'showHero', 'heroEyebrowFr', 'heroEyebrowAr', 'heroTitleFr', 'heroTitleAr',
+          'heroSubtitleFr', 'heroSubtitleAr', 'heroCtaFr', 'heroCtaAr', 'heroImageSrc',
+          'footerTaglineFr', 'footerTaglineAr', 'footerNoteFr', 'footerNoteAr',
+          'updatedAt'
         ])
         && data.brandNameFr is string && data.brandNameFr.size() >= 1 && data.brandNameFr.size() <= 80
         && data.brandNameAr is string && data.brandNameAr.size() >= 1 && data.brandNameAr.size() <= 80
         && data.merchantWhatsApp is string && data.merchantWhatsApp.size() >= 6 && data.merchantWhatsApp.size() <= 30
         && data.deliveryFeeMad is number && data.deliveryFeeMad >= 0 && data.deliveryFeeMad <= 1000
         && data.freeDeliveryThresholdMad is number && data.freeDeliveryThresholdMad >= 0 && data.freeDeliveryThresholdMad <= 100000
+        && (!('accentColor' in data) || (data.accentColor is string && data.accentColor.size() <= 20))
+        && (!('showAnnouncement' in data) || data.showAnnouncement is bool)
+        && (!('announcementFr' in data) || (data.announcementFr is string && data.announcementFr.size() <= 160))
+        && (!('announcementAr' in data) || (data.announcementAr is string && data.announcementAr.size() <= 160))
+        && (!('showHero' in data) || data.showHero is bool)
+        && (!('heroEyebrowFr' in data) || (data.heroEyebrowFr is string && data.heroEyebrowFr.size() <= 120))
+        && (!('heroEyebrowAr' in data) || (data.heroEyebrowAr is string && data.heroEyebrowAr.size() <= 120))
+        && (!('heroTitleFr' in data) || (data.heroTitleFr is string && data.heroTitleFr.size() <= 160))
+        && (!('heroTitleAr' in data) || (data.heroTitleAr is string && data.heroTitleAr.size() <= 160))
+        && (!('heroSubtitleFr' in data) || (data.heroSubtitleFr is string && data.heroSubtitleFr.size() <= 360))
+        && (!('heroSubtitleAr' in data) || (data.heroSubtitleAr is string && data.heroSubtitleAr.size() <= 360))
+        && (!('heroCtaFr' in data) || (data.heroCtaFr is string && data.heroCtaFr.size() <= 60))
+        && (!('heroCtaAr' in data) || (data.heroCtaAr is string && data.heroCtaAr.size() <= 60))
+        && (!('heroImageSrc' in data) || (data.heroImageSrc is string && data.heroImageSrc.size() <= 250000))
+        && (!('footerTaglineFr' in data) || (data.footerTaglineFr is string && data.footerTaglineFr.size() <= 160))
+        && (!('footerTaglineAr' in data) || (data.footerTaglineAr is string && data.footerTaglineAr.size() <= 160))
+        && (!('footerNoteFr' in data) || (data.footerNoteFr is string && data.footerNoteFr.size() <= 160))
+        && (!('footerNoteAr' in data) || (data.footerNoteAr is string && data.footerNoteAr.size() <= 160))
         && (!('cities' in data) || (
           data.cities is list && data.cities.size() <= 40 && (
             data.cities.size() == 0 || (
@@ -96,6 +119,19 @@ service cloud.firestore {
               && data.livreurs[0].name is string && data.livreurs[0].name.size() >= 1 && data.livreurs[0].name.size() <= 80
               && data.livreurs[0].whatsapp is string && data.livreurs[0].whatsapp.size() >= 6 && data.livreurs[0].whatsapp.size() <= 32
               && data.livreurs[0].cityId is string && data.livreurs[0].cityId.size() >= 1 && data.livreurs[0].cityId.size() <= 60
+            )
+          )
+        ))
+        && (!('categories' in data) || (
+          data.categories is list && data.categories.size() <= 30 && (
+            data.categories.size() == 0 || (
+              data.categories[0] is map
+              && data.categories[0].keys().hasAll(['id', 'nameFr', 'nameAr'])
+              && data.categories[0].keys().hasOnly(['id', 'nameFr', 'nameAr', 'imageSrc'])
+              && isValidId(data.categories[0].id) && data.categories[0].id.size() <= 60
+              && data.categories[0].nameFr is string && data.categories[0].nameFr.size() >= 1 && data.categories[0].nameFr.size() <= 80
+              && data.categories[0].nameAr is string && data.categories[0].nameAr.size() >= 1 && data.categories[0].nameAr.size() <= 80
+              && (!('imageSrc' in data.categories[0]) || (data.categories[0].imageSrc is string && data.categories[0].imageSrc.size() <= 160000))
             )
           )
         ))
@@ -182,7 +218,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 3. Full Customer Orders with PII (/orders/{orderId}) - Admin read/update only
+    // 3. Full Customer Orders with PII (/orders/{orderId}) - Admin read/update/delete only
     match /orders/{orderId} {
       allow get: if isAdmin() && isValidId(orderId);
       allow list: if isAdmin();
@@ -193,15 +229,19 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && existsAfter(/databases/$(database)/documents/order_tracking/$(orderId));
       allow update: if isAdmin() && isValidId(orderId) && isValidOrder(incoming())
-        && (existing().status != 'delivered' || isAdmin())
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'estimatedMinutes', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'customerName', 'customerPhone', 'city', 'neighborhood',
+          'address', 'deliverySlot', 'paymentMethod', 'notes', 'items',
+          'subtotalMad', 'deliveryFeeMad', 'totalMad', 'courierName',
+          'courierPhone', 'estimatedMinutes', 'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidId(orderId);
     }
 
-    // 4. Non-PII Order Tracking (/order_tracking/{orderId}) - Exact ID lookup by guest, list/update by Admin
+    // 4. Non-PII Order Tracking (/order_tracking/{orderId}) - Exact ID lookup by guest, list/update/delete by Admin
     match /order_tracking/{orderId} {
       allow get: if isValidId(orderId);
       allow list: if isAdmin();
@@ -212,11 +252,13 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && existsAfter(/databases/$(database)/documents/orders/$(orderId));
       allow update: if isAdmin() && isValidId(orderId) && isValidOrderTracking(incoming())
-        && (existing().status != 'delivered' || isAdmin())
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'estimatedMinutes', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'city', 'deliverySlot', 'totalMad', 'itemCount',
+          'courierName', 'estimatedMinutes', 'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidId(orderId);
     }
 
