@@ -3,6 +3,7 @@ import { User } from 'firebase/auth';
 import {
   Check,
   CloudUpload,
+  Download,
   Eye,
   EyeOff,
   FolderPlus,
@@ -153,6 +154,7 @@ export function AdminPanel({
   const [newCatFr, setNewCatFr] = useState('');
   const [newCatAr, setNewCatAr] = useState('');
   const [newCatImageSrc, setNewCatImageSrc] = useState('');
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingCategoryDraft, setEditingCategoryDraft] = useState<CategoryConfig | null>(null);
@@ -416,10 +418,10 @@ export function AdminPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const compressed = await compressImageFileToDataUrl(file, 720, 0.75, 220000);
+      const compressed = await compressImageFileToDataUrl(file, 680, 0.72, 180000);
       setSettingsDraft((prev) => ({ ...prev, heroImageSrc: compressed }));
-    } catch {
-      // Ignore invalid files
+    } catch (err) {
+      setAdminActionError(formatActionError(err));
     } finally {
       e.target.value = '';
     }
@@ -429,10 +431,10 @@ export function AdminPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const compressed = await compressImageFileToDataUrl(file, 220, 0.72, 140000);
+      const compressed = await compressImageFileToDataUrl(file, 160, 0.7, 50000);
       setNewCatImageSrc(compressed);
-    } catch {
-      // Ignore invalid files
+    } catch (err) {
+      setCategoryError(formatActionError(err));
     } finally {
       e.target.value = '';
     }
@@ -442,10 +444,10 @@ export function AdminPanel({
     const file = e.target.files?.[0];
     if (!file || !editingCategoryDraft) return;
     try {
-      const compressed = await compressImageFileToDataUrl(file, 220, 0.72, 140000);
+      const compressed = await compressImageFileToDataUrl(file, 160, 0.7, 50000);
       setEditingCategoryDraft({ ...editingCategoryDraft, imageSrc: compressed });
-    } catch {
-      // Ignore invalid files
+    } catch (err) {
+      setCategoryError(formatActionError(err));
     } finally {
       e.target.value = '';
     }
@@ -453,10 +455,13 @@ export function AdminPanel({
 
   async function handleAddCategorySubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isSavingCategory) return;
     const cleanFr = newCatFr.trim();
     const cleanAr = newCatAr.trim() || cleanFr;
     if (!cleanFr && !cleanAr) return;
     setCategoryError(null);
+    setAdminActionError(null);
+    setIsSavingCategory(true);
     const asciiBase = (cleanFr || cleanAr)
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -474,7 +479,7 @@ export function AdminPanel({
       nameAr: cleanAr,
       ...(newCatImageSrc.trim() ? { imageSrc: newCatImageSrc.trim() } : {}),
     };
-    await runAdminWrite(async () => {
+    try {
       await onSaveStoreSettings({
         ...storeSettings,
         categories: [...storeSettings.categories, nextCategory],
@@ -482,15 +487,24 @@ export function AdminPanel({
       setNewCatFr('');
       setNewCatAr('');
       setNewCatImageSrc('');
-    });
+    } catch (err) {
+      const msg = formatActionError(err);
+      setCategoryError(msg);
+      setAdminActionError(msg);
+    } finally {
+      setIsSavingCategory(false);
+    }
   }
 
   async function handleSaveCategoryEdit(e: React.FormEvent) {
     e.preventDefault();
-    if (!editingCategoryDraft) return;
+    if (!editingCategoryDraft || isSavingCategory) return;
     const cleanFr = editingCategoryDraft.nameFr.trim() || editingCategoryDraft.nameAr.trim();
     const cleanAr = editingCategoryDraft.nameAr.trim() || cleanFr;
     if (!cleanFr) return;
+    setCategoryError(null);
+    setAdminActionError(null);
+    setIsSavingCategory(true);
     const nextCategories = storeSettings.categories.map((cat) =>
       cat.id === editingCategoryDraft.id
         ? {
@@ -503,24 +517,33 @@ export function AdminPanel({
           }
         : cat
     );
-    await runAdminWrite(async () => {
+    try {
       await onSaveStoreSettings({
         ...storeSettings,
         categories: nextCategories,
       });
       setEditingCategoryId(null);
       setEditingCategoryDraft(null);
-    });
+    } catch (err) {
+      const msg = formatActionError(err);
+      setCategoryError(msg);
+      setAdminActionError(msg);
+    } finally {
+      setIsSavingCategory(false);
+    }
   }
 
   async function handleDeleteCategory(categoryId: string) {
+    if (isSavingCategory) return;
     if (storeSettings.categories.length <= 1) {
       setCategoryError(t.adminCatMinOneError);
       return;
     }
     setCategoryError(null);
+    setAdminActionError(null);
+    setIsSavingCategory(true);
     const nextCategories = storeSettings.categories.filter((c) => c.id !== categoryId);
-    await runAdminWrite(async () => {
+    try {
       await onSaveStoreSettings({
         ...storeSettings,
         categories: nextCategories,
@@ -529,7 +552,13 @@ export function AdminPanel({
         setEditingCategoryId(null);
         setEditingCategoryDraft(null);
       }
-    });
+    } catch (err) {
+      const msg = formatActionError(err);
+      setCategoryError(msg);
+      setAdminActionError(msg);
+    } finally {
+      setIsSavingCategory(false);
+    }
   }
 
   async function handleAddCitySubmit(e: React.FormEvent) {
@@ -787,6 +816,25 @@ export function AdminPanel({
       }
     });
   }
+  function handleExportJson() {
+    const payload = {
+      format: 'soukfrais-backup-v1',
+      exportedAt: new Date().toISOString(),
+      storeSettings,
+      products,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gomarket-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 sm:px-8 py-6 sm:py-8">
@@ -812,7 +860,14 @@ export function AdminPanel({
               <span>{t.adminPublishCatalogBtn}</span>
             </button>
           )}
-
+<button
+            type="button"
+            onClick={handleExportJson}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#141814] hover:bg-[#F3F3EF] transition-colors cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 text-[#1B4D3E]" />
+            <span>{lang === 'ar' ? 'تصدير JSON' : 'Exporter JSON'}</span>
+          </button>
           <button
             type="button"
             onClick={() => void handleResetClick()}
@@ -1126,10 +1181,11 @@ export function AdminPanel({
 
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1B4D3E] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#143B2F] transition-colors cursor-pointer"
+              disabled={isSavingCategory}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1B4D3E] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#143B2F] disabled:opacity-55 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              <span>{t.adminAddCategoryBtn}</span>
+              <span>{isSavingCategory ? '…' : t.adminAddCategoryBtn}</span>
             </button>
           </form>
 
@@ -1245,10 +1301,11 @@ export function AdminPanel({
                           </button>
                           <button
                             type="submit"
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#1B4D3E] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                            disabled={isSavingCategory}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#1B4D3E] px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-55 cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" />
-                            <span>{t.merchantSaveBtn}</span>
+                            <span>{isSavingCategory ? '…' : t.merchantSaveBtn}</span>
                           </button>
                         </div>
                       </form>

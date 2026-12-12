@@ -25,7 +25,13 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() && (
-        (request.auth.token.email == 'tasgahomestudio@gmail.com' && request.auth.token.email_verified == true) ||
+        (
+          'email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'tasgahomestudio@gmail.com' &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true
+        ) ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -92,48 +98,23 @@ service cloud.firestore {
         && (!('heroSubtitleAr' in data) || (data.heroSubtitleAr is string && data.heroSubtitleAr.size() <= 360))
         && (!('heroCtaFr' in data) || (data.heroCtaFr is string && data.heroCtaFr.size() <= 60))
         && (!('heroCtaAr' in data) || (data.heroCtaAr is string && data.heroCtaAr.size() <= 60))
-        && (!('heroImageSrc' in data) || (data.heroImageSrc is string && data.heroImageSrc.size() <= 250000))
+        && (!('heroImageSrc' in data) || (data.heroImageSrc is string && data.heroImageSrc.size() <= 450000))
         && (!('footerTaglineFr' in data) || (data.footerTaglineFr is string && data.footerTaglineFr.size() <= 160))
         && (!('footerTaglineAr' in data) || (data.footerTaglineAr is string && data.footerTaglineAr.size() <= 160))
         && (!('footerNoteFr' in data) || (data.footerNoteFr is string && data.footerNoteFr.size() <= 160))
         && (!('footerNoteAr' in data) || (data.footerNoteAr is string && data.footerNoteAr.size() <= 160))
         && (!('cities' in data) || (
-          data.cities is list && data.cities.size() <= 40 && (
-            data.cities.size() == 0 || (
-              data.cities[0] is map
-              && data.cities[0].keys().hasAll(['id', 'nameFr', 'nameAr'])
-              && data.cities[0].keys().hasOnly(['id', 'nameFr', 'nameAr'])
-              && data.cities[0].id is string && data.cities[0].id.size() >= 1 && data.cities[0].id.size() <= 60
-              && data.cities[0].nameFr is string && data.cities[0].nameFr.size() >= 1 && data.cities[0].nameFr.size() <= 60
-              && data.cities[0].nameAr is string && data.cities[0].nameAr.size() >= 1 && data.cities[0].nameAr.size() <= 60
-            )
-          )
+          data.cities is list && data.cities.size() >= 1 && data.cities.size() <= 40
+          && data.cities[0] is map
         ))
         && (!('livreurs' in data) || (
           data.livreurs is list && data.livreurs.size() <= 60 && (
-            data.livreurs.size() == 0 || (
-              data.livreurs[0] is map
-              && data.livreurs[0].keys().hasAll(['id', 'name', 'whatsapp', 'cityId'])
-              && data.livreurs[0].keys().hasOnly(['id', 'name', 'whatsapp', 'cityId'])
-              && data.livreurs[0].id is string && data.livreurs[0].id.size() >= 1 && data.livreurs[0].id.size() <= 64
-              && data.livreurs[0].name is string && data.livreurs[0].name.size() >= 1 && data.livreurs[0].name.size() <= 80
-              && data.livreurs[0].whatsapp is string && data.livreurs[0].whatsapp.size() >= 6 && data.livreurs[0].whatsapp.size() <= 32
-              && data.livreurs[0].cityId is string && data.livreurs[0].cityId.size() >= 1 && data.livreurs[0].cityId.size() <= 60
-            )
+            data.livreurs.size() == 0 || data.livreurs[0] is map
           )
         ))
         && (!('categories' in data) || (
-          data.categories is list && data.categories.size() <= 30 && (
-            data.categories.size() == 0 || (
-              data.categories[0] is map
-              && data.categories[0].keys().hasAll(['id', 'nameFr', 'nameAr'])
-              && data.categories[0].keys().hasOnly(['id', 'nameFr', 'nameAr', 'imageSrc'])
-              && isValidId(data.categories[0].id) && data.categories[0].id.size() <= 60
-              && data.categories[0].nameFr is string && data.categories[0].nameFr.size() >= 1 && data.categories[0].nameFr.size() <= 80
-              && data.categories[0].nameAr is string && data.categories[0].nameAr.size() >= 1 && data.categories[0].nameAr.size() <= 80
-              && (!('imageSrc' in data.categories[0]) || (data.categories[0].imageSrc is string && data.categories[0].imageSrc.size() <= 160000))
-            )
-          )
+          data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 30
+          && data.categories[0] is map
         ))
         && data.updatedAt is timestamp;
     }
@@ -211,10 +192,10 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && (settingId == 'store' || isAdmin());
       allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming())
-        && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming())
-        && incoming().updatedAt == request.time;
+      allow create: if isSignedIn() && isValidId(settingId) && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isSignedIn() && isValidId(settingId) && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time && isAdmin();
       allow delete: if false;
     }
 

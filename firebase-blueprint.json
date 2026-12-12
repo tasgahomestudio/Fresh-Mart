@@ -52,7 +52,7 @@
         "heroSubtitleAr": { "type": "string", "maxLength": 360 },
         "heroCtaFr": { "type": "string", "maxLength": 60 },
         "heroCtaAr": { "type": "string", "maxLength": 60 },
-        "heroImageSrc": { "type": "string", "maxLength": 250000 },
+        "heroImageSrc": { "type": "string", "maxLength": 450000 },
         "footerTaglineFr": { "type": "string", "maxLength": 160 },
         "footerTaglineAr": { "type": "string", "maxLength": 160 },
         "footerNoteFr": { "type": "string", "maxLength": 160 },

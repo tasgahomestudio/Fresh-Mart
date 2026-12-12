@@ -15,10 +15,10 @@ export function compressImageFileToDataUrl(
         let currentQuality = quality;
         let dataUrl = '';
 
-        for (let attempt = 0; attempt < 5; attempt++) {
+        for (let attempt = 0; attempt < 12; attempt++) {
           const scale = currentWidth / img.width;
-          const targetWidth = Math.max(48, Math.round(img.width * scale));
-          const targetHeight = Math.max(48, Math.round(img.height * scale));
+          const targetWidth = Math.max(32, Math.round(img.width * scale));
+          const targetHeight = Math.max(32, Math.round(img.height * scale));
 
           const canvas = document.createElement('canvas');
           canvas.width = targetWidth;
@@ -26,7 +26,12 @@ export function compressImageFileToDataUrl(
 
           const ctx = canvas.getContext('2d');
           if (!ctx) {
-            resolve(String(reader.result));
+            const raw = String(reader.result);
+            if (raw.length <= maxChars) {
+              resolve(raw);
+            } else {
+              reject(new Error('Image exceeds maximum allowed size'));
+            }
             return;
           }
 
@@ -36,11 +41,15 @@ export function compressImageFileToDataUrl(
             resolve(dataUrl);
             return;
           }
-          currentQuality = Math.max(0.42, currentQuality - 0.1);
-          currentWidth = Math.max(120, Math.round(currentWidth * 0.75));
+          currentQuality = Math.max(0.25, currentQuality - 0.1);
+          currentWidth = Math.max(32, Math.round(currentWidth * 0.68));
         }
 
-        resolve(dataUrl);
+        if (dataUrl.length <= maxChars) {
+          resolve(dataUrl);
+        } else {
+          reject(new Error('Image exceeds maximum allowed size'));
+        }
       };
       img.src = String(reader.result);
     };

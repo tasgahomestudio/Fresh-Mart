@@ -650,10 +650,13 @@ export default function App() {
   }
 
   function handleSaveMerchantWhatsApp(phone: string) {
+    const previous = storeSettings;
     const next = { ...storeSettings, merchantWhatsApp: phone };
     setStoreSettings(next);
     if (isAdmin) {
-      void saveStoreSettingsToFirestore(next);
+      void saveStoreSettingsToFirestore(next).catch(() => {
+        setStoreSettings(previous);
+      });
     }
   }
 

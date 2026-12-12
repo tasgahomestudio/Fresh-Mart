@@ -13,7 +13,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { DEFAULT_CATEGORIES, DEFAULT_CITIES, DEFAULT_LIVREURS, DEFAULT_STORE_SETTINGS } from '../data/translations';
 import { CategoryConfig, CityConfig, LivreurConfig, Order, OrderStatus, Product, StoreSettings } from '../types';
 
@@ -106,7 +106,7 @@ function sanitizeProductPayload(product: Product) {
 }
 
 export async function checkIsAdminUser(uid: string, email: string | null, emailVerified: boolean): Promise<boolean> {
-  if (email === 'tasgahomestudio@gmail.com' && emailVerified) {
+  if (email?.toLowerCase() === 'tasgahomestudio@gmail.com' && emailVerified) {
     return true;
   }
   const path = `admins/${uid}`;
@@ -177,12 +177,15 @@ function sanitizeLivreursList(livreurs: LivreurConfig[]): LivreurConfig[] {
   return (livreurs || [])
     .filter((l) => l && l.name?.trim() && l.whatsapp?.trim().length >= 6 && l.cityId?.trim())
     .slice(0, 60)
-    .map((l, idx) => ({
-      id: truncateUtf8(l.id || `liv-${idx + 1}`, 64) || `liv-${idx + 1}`,
-      name: truncateUtf8(l.name, 80) || `Livreur ${idx + 1}`,
-      whatsapp: truncateUtf8(l.whatsapp, 32),
-      cityId: truncateUtf8(l.cityId, 60) || 'Casablanca',
-    }));
+    .map((l, idx) => {
+      const whatsapp = truncateUtf8(l.whatsapp, 32);
+      return {
+        id: truncateUtf8(l.id || `liv-${idx + 1}`, 64) || `liv-${idx + 1}`,
+        name: truncateUtf8(l.name, 80) || `Livreur ${idx + 1}`,
+        whatsapp: whatsapp.length >= 6 ? whatsapp : '+212 600 123 456',
+        cityId: truncateUtf8(l.cityId, 60) || 'Casablanca',
+      };
+    });
 }
 
 function sanitizeCategoryId(raw: string, idx: number): string {
@@ -215,7 +218,8 @@ function sanitizeCategoriesList(categories: CategoryConfig[] | undefined): Categ
       const item: CategoryConfig = { id, nameFr, nameAr };
       const cleanImg = c.imageSrc?.trim();
       if (cleanImg) {
-        item.imageSrc = cleanImg.slice(0, 160000);
+        const boundedImg = truncateUtf8(cleanImg, 250000);
+        if (boundedImg) item.imageSrc = boundedImg;
       }
       return item;
     });
@@ -380,7 +384,7 @@ export async function deleteProductFromFirestore(productId: string): Promise<voi
   }
 }
 
-function buildStoreSettingsPayload(settings: StoreSettings) {
+export function buildStoreSettingsPayload(settings: StoreSettings) {
   const cleanPhone = truncateUtf8(settings.merchantWhatsApp || '', 30);
   const payload: Record<string, unknown> = {
     brandNameFr:
@@ -389,18 +393,29 @@ function buildStoreSettingsPayload(settings: StoreSettings) {
     brandNameAr:
       truncateUtf8((settings.brandNameAr || '').replace(/\.ma(?=\s|$)/gi, '').trim(), 80) ||
       'جو ماركت',
-    merchantWhatsApp: cleanPhone.length >= 6 ? cleanPhone : '+212 600 123 456',
-    deliveryFeeMad: Math.max(0, Math.min(1000, Number(settings.deliveryFeeMad) || 0)),
+    merchantWhatsApp:
+      cleanPhone.length >= 6 && utf8Encoder.encode(cleanPhone).length >= 6
+        ? cleanPhone
+        : '+212 600 123 456',
+    deliveryFeeMad: Math.max(
+      0,
+      Math.min(1000, Number.isFinite(Number(settings.deliveryFeeMad)) ? Number(settings.deliveryFeeMad) : 0)
+    ),
     freeDeliveryThresholdMad: Math.max(
       0,
-      Math.min(100000, Number(settings.freeDeliveryThresholdMad) || 0)
+      Math.min(
+        100000,
+        Number.isFinite(Number(settings.freeDeliveryThresholdMad))
+          ? Number(settings.freeDeliveryThresholdMad)
+          : 0
+      )
     ),
     cities: sanitizeCitiesList(settings.cities),
     livreurs: sanitizeLivreursList(settings.livreurs),
     categories: sanitizeCategoriesList(settings.categories),
     accentColor: sanitizeHexColor(settings.accentColor),
-    showAnnouncement: settings.showAnnouncement ?? true,
-    showHero: settings.showHero ?? true,
+    showAnnouncement: Boolean(settings.showAnnouncement ?? true),
+    showHero: Boolean(settings.showHero ?? true),
     updatedAt: serverTimestamp(),
   };
 
@@ -435,7 +450,8 @@ function buildStoreSettingsPayload(settings: StoreSettings) {
     payload.heroCtaAr = truncateUtf8(settings.heroCtaAr, 60);
   }
   if (settings.heroImageSrc?.trim()) {
-    payload.heroImageSrc = settings.heroImageSrc.trim().slice(0, 250000);
+    const boundedHero = truncateUtf8(settings.heroImageSrc, 450000);
+    if (boundedHero) payload.heroImageSrc = boundedHero;
   }
   if (settings.footerTaglineFr !== undefined) {
     payload.footerTaglineFr = truncateUtf8(settings.footerTaglineFr, 160);
@@ -453,11 +469,237 @@ function buildStoreSettingsPayload(settings: StoreSettings) {
   return payload;
 }
 
+const ALLOWED_STORE_SETTINGS_KEYS = new Set([
+  'brandNameFr',
+  'brandNameAr',
+  'merchantWhatsApp',
+  'deliveryFeeMad',
+  'freeDeliveryThresholdMad',
+  'cities',
+  'livreurs',
+  'categories',
+  'accentColor',
+  'showAnnouncement',
+  'announcementFr',
+  'announcementAr',
+  'showHero',
+  'heroEyebrowFr',
+  'heroEyebrowAr',
+  'heroTitleFr',
+  'heroTitleAr',
+  'heroSubtitleFr',
+  'heroSubtitleAr',
+  'heroCtaFr',
+  'heroCtaAr',
+  'heroImageSrc',
+  'footerTaglineFr',
+  'footerTaglineAr',
+  'footerNoteFr',
+  'footerNoteAr',
+  'updatedAt',
+]);
+
+const REQUIRED_STORE_SETTINGS_KEYS = [
+  'brandNameFr',
+  'brandNameAr',
+  'merchantWhatsApp',
+  'deliveryFeeMad',
+  'freeDeliveryThresholdMad',
+  'updatedAt',
+] as const;
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function isBoundedString(val: unknown, min: number, max: number): boolean {
+  return typeof val === 'string' && val.length >= min && val.length <= max;
+}
+
+function isPermissionDeniedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === 'string' && code.includes('permission-denied')) return true;
+  const msg = (err as { message?: unknown }).message;
+  return typeof msg === 'string' && msg.toLowerCase().includes('missing or insufficient permissions');
+}
+
+export function validateStoreSettingsPayloadForRules(payload: Record<string, unknown>): string | null {
+  for (const requiredKey of REQUIRED_STORE_SETTINGS_KEYS) {
+    if (!(requiredKey in payload)) return `Missing required key: ${requiredKey}`;
+  }
+  for (const key of Object.keys(payload)) {
+    if (!ALLOWED_STORE_SETTINGS_KEYS.has(key)) return `Unexpected key: ${key}`;
+  }
+  if (!isBoundedString(payload.brandNameFr, 1, 80)) {
+    return 'Invalid brandNameFr (1-80 characters)';
+  }
+  if (!isBoundedString(payload.brandNameAr, 1, 80)) {
+    return 'Invalid brandNameAr (1-80 characters)';
+  }
+  if (!isBoundedString(payload.merchantWhatsApp, 6, 30)) {
+    return 'Invalid merchantWhatsApp (6-30 characters)';
+  }
+  if (
+    typeof payload.deliveryFeeMad !== 'number' ||
+    !Number.isFinite(payload.deliveryFeeMad) ||
+    payload.deliveryFeeMad < 0 ||
+    payload.deliveryFeeMad > 1000
+  ) {
+    return 'Invalid deliveryFeeMad (0-1000)';
+  }
+  if (
+    typeof payload.freeDeliveryThresholdMad !== 'number' ||
+    !Number.isFinite(payload.freeDeliveryThresholdMad) ||
+    payload.freeDeliveryThresholdMad < 0 ||
+    payload.freeDeliveryThresholdMad > 100000
+  ) {
+    return 'Invalid freeDeliveryThresholdMad (0-100000)';
+  }
+  if ('accentColor' in payload && !isBoundedString(payload.accentColor, 0, 20)) {
+    return 'Invalid accentColor';
+  }
+  if ('showAnnouncement' in payload && typeof payload.showAnnouncement !== 'boolean') {
+    return 'Invalid showAnnouncement';
+  }
+  if ('announcementFr' in payload && !isBoundedString(payload.announcementFr, 0, 160)) {
+    return 'Invalid announcementFr (max 160 characters)';
+  }
+  if ('announcementAr' in payload && !isBoundedString(payload.announcementAr, 0, 160)) {
+    return 'Invalid announcementAr (max 160 characters)';
+  }
+  if ('showHero' in payload && typeof payload.showHero !== 'boolean') {
+    return 'Invalid showHero';
+  }
+  if ('heroEyebrowFr' in payload && !isBoundedString(payload.heroEyebrowFr, 0, 120)) {
+    return 'Invalid heroEyebrowFr (max 120 characters)';
+  }
+  if ('heroEyebrowAr' in payload && !isBoundedString(payload.heroEyebrowAr, 0, 120)) {
+    return 'Invalid heroEyebrowAr (max 120 characters)';
+  }
+  if ('heroTitleFr' in payload && !isBoundedString(payload.heroTitleFr, 0, 160)) {
+    return 'Invalid heroTitleFr (max 160 characters)';
+  }
+  if ('heroTitleAr' in payload && !isBoundedString(payload.heroTitleAr, 0, 160)) {
+    return 'Invalid heroTitleAr (max 160 characters)';
+  }
+  if ('heroSubtitleFr' in payload && !isBoundedString(payload.heroSubtitleFr, 0, 360)) {
+    return 'Invalid heroSubtitleFr (max 360 characters)';
+  }
+  if ('heroSubtitleAr' in payload && !isBoundedString(payload.heroSubtitleAr, 0, 360)) {
+    return 'Invalid heroSubtitleAr (max 360 characters)';
+  }
+  if ('heroCtaFr' in payload && !isBoundedString(payload.heroCtaFr, 0, 60)) {
+    return 'Invalid heroCtaFr (max 60 characters)';
+  }
+  if ('heroCtaAr' in payload && !isBoundedString(payload.heroCtaAr, 0, 60)) {
+    return 'Invalid heroCtaAr (max 60 characters)';
+  }
+  if ('heroImageSrc' in payload && !isBoundedString(payload.heroImageSrc, 0, 450000)) {
+    return 'heroImageSrc exceeds 450000 characters';
+  }
+  if ('footerTaglineFr' in payload && !isBoundedString(payload.footerTaglineFr, 0, 160)) {
+    return 'Invalid footerTaglineFr (max 160 characters)';
+  }
+  if ('footerTaglineAr' in payload && !isBoundedString(payload.footerTaglineAr, 0, 160)) {
+    return 'Invalid footerTaglineAr (max 160 characters)';
+  }
+  if ('footerNoteFr' in payload && !isBoundedString(payload.footerNoteFr, 0, 160)) {
+    return 'Invalid footerNoteFr (max 160 characters)';
+  }
+  if ('footerNoteAr' in payload && !isBoundedString(payload.footerNoteAr, 0, 160)) {
+    return 'Invalid footerNoteAr (max 160 characters)';
+  }
+  if ('cities' in payload) {
+    if (
+      !Array.isArray(payload.cities) ||
+      payload.cities.length < 1 ||
+      payload.cities.length > 40 ||
+      !isPlainRecord(payload.cities[0])
+    ) {
+      return 'Invalid cities list (1-40 items required)';
+    }
+  }
+  if ('livreurs' in payload) {
+    if (
+      !Array.isArray(payload.livreurs) ||
+      payload.livreurs.length > 60 ||
+      (payload.livreurs.length > 0 && !isPlainRecord(payload.livreurs[0]))
+    ) {
+      return 'Invalid livreurs list (max 60 items)';
+    }
+  }
+  if ('categories' in payload) {
+    if (
+      !Array.isArray(payload.categories) ||
+      payload.categories.length < 1 ||
+      payload.categories.length > 30 ||
+      !isPlainRecord(payload.categories[0])
+    ) {
+      return 'Invalid categories list (1-30 items required)';
+    }
+    for (const cat of payload.categories) {
+      if (!isPlainRecord(cat)) return 'Invalid category entry';
+      if (typeof cat.id !== 'string' || !/^[a-zA-Z0-9_-]{1,60}$/.test(cat.id)) {
+        return `Invalid category id: ${String(cat.id)}`;
+      }
+      if (typeof cat.imageSrc === 'string' && cat.imageSrc.length > 250000) {
+        return 'Category imageSrc exceeds 250000 characters';
+      }
+    }
+  }
+  const estBytes = utf8Encoder.encode(
+    JSON.stringify({ ...payload, updatedAt: '2026-01-01T00:00:00.000Z' })
+  ).length;
+  if (estBytes > 950000) {
+    return `Store settings document too large (${Math.round(estBytes / 1024)} KB). Reduce image sizes.`;
+  }
+  return null;
+}
+
 export async function saveStoreSettingsToFirestore(settings: StoreSettings): Promise<void> {
   const path = 'settings/store';
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error('Admin session expired. Please sign in with Google again.');
+  }
+  const payload = buildStoreSettingsPayload(settings);
+  const validationError = validateStoreSettingsPayloadForRules(payload);
+  if (validationError) {
+    throw new Error(validationError);
+  }
   try {
-    await setDoc(doc(db, 'settings', 'store'), buildStoreSettingsPayload(settings));
+    await setDoc(doc(db, 'settings', 'store'), payload);
   } catch (error) {
+    if (isPermissionDeniedError(error)) {
+      try {
+        await currentUser.getIdToken(true);
+        await setDoc(doc(db, 'settings', 'store'), payload);
+        return;
+      } catch (retryError) {
+        error = retryError;
+      }
+    }
+    try {
+      const tokenRes = await currentUser.getIdTokenResult();
+      const diag = {
+        keys: Object.keys(payload),
+        heroImageLen: typeof payload.heroImageSrc === 'string' ? payload.heroImageSrc.length : 0,
+        categoriesCount: Array.isArray(payload.categories) ? payload.categories.length : 0,
+        firstCategoryId:
+          Array.isArray(payload.categories) && payload.categories[0]
+            ? (payload.categories[0] as CategoryConfig).id
+            : null,
+        citiesCount: Array.isArray(payload.cities) ? payload.cities.length : 0,
+        livreursCount: Array.isArray(payload.livreurs) ? payload.livreurs.length : 0,
+        tokenSignInProvider: tokenRes.signInProvider || null,
+        tokenHasEmail: typeof tokenRes.claims?.email === 'string',
+        tokenEmailVerified: tokenRes.claims?.email_verified ?? null,
+      };
+      console.error('Store settings write diagnostic:', JSON.stringify(diag));
+    } catch {
+      // Ignore diagnostic failure
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
